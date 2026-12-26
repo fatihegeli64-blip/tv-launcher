@@ -10,6 +10,8 @@ Eftv, ONVO / WhaleOS gibi az bellekli TV'lerde ağır kalan üretici arayüzün�
 |---|---|---|---|---|
 | 506 KB | yaklaşık 25 MB | saat değişimi dışında çizim yapmaz | 8.0 ve üstü | Türkçe, İngilizce |
 
+**[Son sürümü indir](https://github.com/fatihegeli64-blip/tv-launcher/releases/latest)**
+
 Bellek değeri Android TV emülatöründe ölçüldü. Ayrıntılar [performans](#performans) bölümünde.
 
 **Bölümler:** [Özellikler](#özellikler) · [Kumanda](#kumanda) · [Ayarlar](#ayarlar) · [Kurulum](#kurulum) · [Varsayılan ana ekran](#varsayılan-ana-ekran) · [Sorun giderme](#sorun-giderme) · [Gizlilik ve izinler](#gizlilik-ve-izinler) · [Performans](#performans) · [Derleme](#derleme) · [Lisanslar](#lisanslar)
@@ -136,7 +138,7 @@ Sağ üstteki **Ayarlar** düğmesinden:
 
 ### Doğrudan TV'de
 
-1. APK'yı TV'ye indir ya da USB bellekle taşı.
+1. APK'yı [sürümler sayfasından](https://github.com/fatihegeli64-blip/tv-launcher/releases/latest) TV'ye indir ya da USB bellekle taşı.
 2. TV'nin dosya yöneticisinden aç. TV sorarsa bu kaynaktan yüklemeye izin ver.
 3. Eftv'yi uygulama listesinden bir kez aç.
 4. İçerik kartları için **Ayarlar > Senin için satırı**'nı aç, çıkan izni onayla.
@@ -198,7 +200,7 @@ TV'nin kendi arayüzünü `pm disable` ile kapatma: Eftv açılmazsa TV ana ekra
 | İçerik kartları görünmüyor | **Senin için satırı** açık mı bak, izni onayla. O uygulama içerik paylaşmıyor da olabilir |
 | Ana Ekran tuşu TV'nin arayüzünü açıyor | [Varsayılan ana ekran](#varsayılan-ana-ekran) bölümündeki adb yolunu dene. Başka bir ana ekran uygulamasının HOME tuşunu yakalayan ayarı açıksa kapat |
 | Bir uygulama listede yok | Ayarlar > **Gizli uygulamalar**'a bak |
-| "Uygulama yüklenmedi" diyor | APK farklı bir anahtarla imzalanmış olabilir. Eskisini kaldırıp yeniden kur; ayarlar sıfırlanır |
+| "Uygulama yüklenmedi" diyor | APK başka bir anahtarla imzalanmış olabilir. [Sürümler sayfasındakini](https://github.com/fatihegeli64-blip/tv-launcher/releases/latest) kullan. Yine olmazsa eskisini kaldırıp yeniden kur; ayarlar sıfırlanır |
 | Uygulamanın kendisi (Netflix, YouTube) içinde takılıyor | **Uygulama açarken temizle**'yi dene. Eftv yalnızca ana ekranı hızlandırır |
 
 ## Gizlilik ve izinler
@@ -246,7 +248,18 @@ Android SDK 35 ve JDK 17 veya üstü gerekir.
 
 Her gönderimde GitHub Actions testleri çalıştırır; APK ve ekran görüntüleri çalışmanın sayfasından indirilir.
 
-`release` sürümü debug anahtarıyla imzalanır. GitHub Actions'ta ya da başka bir bilgisayarda derlenen APK'nın imzası farklı olur ve eskisinin üstüne kurulmaz. Önce eskisini kaldır ya da `app/build.gradle.kts` içinde kendi anahtarını tanımla.
+### İmza
+
+Sürümler sayfasındaki APK'lar Eftv'nin kalıcı anahtarıyla imzalıdır. İndirdiğin dosyayı `apksigner verify --print-certs` ile kontrol edebilirsin:
+
+```
+CN=Eftv
+SHA-256: 42e99a157ace4d6f235d1b80fa73aae594866636b96282ec50d353cb74ee39d9
+```
+
+Yeni sürüm `EFTV_SIFRE=... scripts/imzala.sh eftv-imza.p12 eftv.apk` ile imzalanır. Anahtar dosyası ve şifresi depoda yoktur ve hiçbir zaman eklenmemelidir. İkisi kaybolursa yeni sürümler eskisinin üstüne kurulamaz.
+
+`./gradlew` ile kendi derlediğin ya da GitHub Actions'tan indirdiğin APK geçici bir anahtar taşır, sürümler sayfasındakinin üstüne kurulmaz. Önce kurulu olanı kaldırman gerekir.
 
 Paket adı (`tv.dalga.launcher`) uygulamanın eski adından kalma. Değişseydi yeni sürüm eskisinin üstüne kurulmazdı.
 

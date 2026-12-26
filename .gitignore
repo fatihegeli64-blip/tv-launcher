@@ -7,3 +7,8 @@ local.properties
 *.apk
 *.jks
 .DS_Store
+
+# İmza anahtarı depoya girmez.
+*.p12
+*.keystore
+*.idsig

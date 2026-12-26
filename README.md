@@ -52,7 +52,7 @@ Betik uygulamayı kurar, içerik listesinin iznini verir ve uygulamayı önceden
 
 **Eftv > Ayarlar > Varsayılan ana ekran** satırı şu an hangi uygulamanın seçili olduğunu gösterir ve Android'in kendi seçim ekranını açar. Seçimi sen yaparsın; Eftv kendini zorla öne getirmez ve erişilebilirlik servisi kullanmaz.
 
-Bazı TV yazılımları bu seçimi kısıtlar: ayar ekranı bulunmayabilir ya da Ana Ekran tuşu seçime rağmen üreticinin arayüzünü açabilir. Eftv bunu aşmaya çalışmaz. Kendi TV'nde nasıl davrandığını [test planıyla](docs/onvo-test-plani.md) kontrol edebilirsin.
+Bazı TV yazılımları bu seçimi kısıtlar: ayar ekranı bulunmayabilir ya da Ana Ekran tuşu seçime rağmen üreticinin arayüzünü açabilir. Eftv bunu aşmaya çalışmaz, satırda "Seçildi ama TV uygulamıyor" yazar. Kendi TV'nde nasıl davrandığını [test planıyla](docs/onvo-test-plani.md) kontrol edebilirsin.
 
 ### İzinler
 

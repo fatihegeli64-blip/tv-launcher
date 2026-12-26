@@ -21,13 +21,13 @@ Buradaki adımlar **TV'de elle** yapılır. Hiçbiri henüz gerçek ONVO üzerin
 
 | # | Yapılacak | Beklenen | Sonuç |
 |---|---|---|---|
-| 2.1 | **Eftv > Ayarlar > Varsayılan ana ekran** satırının sağındaki değere bak | TV'nin kendi arayüzünün adı ya da "Seçilmedi" yazar | |
+| 2.1 | **Eftv > Ayarlar > Varsayılan ana ekran** satırının altındaki yazıya bak | "Şu an: …" ile TV'nin kendi arayüzünün adı ya da "Henüz seçilmedi" yazar | |
 | 2.2 | Satırı seç | Android'in kendi seçim penceresi ya da ayar ekranı açılır | |
 | 2.3 | Vazgeç, geri dön | Varsayılan değişmemiştir | |
-| 2.4 | Yeniden aç, Eftv'yi seç | Satırın değeri "Eftv" olur | |
+| 2.4 | Yeniden aç. Android'in penceresinde önce listeden **Eftv**'yi işaretle, sonra aşağıdaki **Varsayılan olarak ayarla** düğmesine bas (odak ilk başta İptal'dedir) | Satırda "Şu an: Eftv" yazar | |
 | 2.5 | Aynı satırdan TV'nin arayüzünü geri seç, sonra yine Eftv'yi seç | İki yönde de çalışır | |
 
-**2.2'de bir şey açılmazsa** ya da **2.4'ten sonra değer "Eftv" olmazsa** WhaleOS bu seçimi kısıtlıyor demektir. Eftv bunu zorlamaz. Bu durumda Ana Ekran tuşuna basınca Android "hangisi açılsın" diye soruyor mu, ona da bak.
+**2.2'de "Bu TV'nin ana ekran seçimi menüsü yok" yazarsa** ya da **2.4'ten sonra "Seçildi ama TV uygulamıyor" yazarsa** WhaleOS bu seçimi kısıtlıyor demektir. Eftv bunu zorlamaz. Hangisinin yazdığını not et; Ana Ekran tuşuna basınca Android "hangisi açılsın" diye soruyor mu, ona da bak.
 
 ## 3. Kumanda
 

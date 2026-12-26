@@ -27,7 +27,6 @@ class ShotsTest {
 
     @Test fun lower() {
         val s = Stage()
-        s.key(KEYCODE_DPAD_DOWN); s.key(KEYCODE_DPAD_RIGHT); s.settle(); s.shot("6-giris")
         s.key(KEYCODE_DPAD_DOWN); s.settle(); s.shot("7-izgara")
         s.key(KEYCODE_DPAD_DOWN, 2); s.settle(); s.shot("7b-izgara-alt")
     }
@@ -49,7 +48,7 @@ class ShotsTest {
     @Test fun watchRow() {
         val s = Stage(watch = 6)
         s.settle(); s.shot("w1-ana")
-        s.key(KEYCODE_DPAD_DOWN, 2); s.settle(); s.shot("w2-senin-icin")
+        s.key(KEYCODE_DPAD_DOWN); s.settle(); s.shot("w2-senin-icin")
         s.key(KEYCODE_DPAD_RIGHT, 2); s.settle(); s.shot("w3-gece-treni")
         s.key(KEYCODE_DPAD_DOWN); s.settle(); s.shot("w4-izgara")
     }
@@ -70,7 +69,7 @@ class ShotsTest {
     }
 
     @Test fun shelf() {
-        val s = Stage(inputs = 0, watch = 6, shelf = 5)
+        val s = Stage(watch = 6, shelf = 5)
         s.shot("u1-youtube")
         s.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT, 2); s.settle(); s.shot("u2-prime")
         s.key(android.view.KeyEvent.KEYCODE_DPAD_UP); s.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT); s.settle(); s.shot("u3-icerik")
@@ -103,7 +102,7 @@ class ShotsTest {
     }
 
     @Test @Config(qualifiers = "tr-w1280dp-h720dp-land-mdpi") fun hd() {
-        val s = Stage(1280, 720, count = 4, dockSize = 4, inputs = 0)
+        val s = Stage(1280, 720, count = 4, dockSize = 4)
         s.view.flash("148 MB bellek boşaltıldı"); repeat(40) { s.frame() }; s.shot("10-720p")
     }
 }

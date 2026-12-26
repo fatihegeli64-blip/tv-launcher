@@ -14,12 +14,6 @@
     <string name="opening">Açılıyor…</string>
     <string name="moving">Sol ve sağ ile taşı, Tamam ile bırak</string>
 
-    <string name="input_live">Canlı TV</string>
-    <string name="input_connected">Cihaz bağlı</string>
-    <string name="input_standby">Bağlı cihaz beklemede</string>
-    <string name="input_disconnected">Bağlı cihaz yok</string>
-    <string name="input_live_sub">Kanallara geç</string>
-
     <string name="menu_open">Aç</string>
     <string name="menu_pin">Ana ekrana ekle</string>
     <string name="menu_unpin">Ana ekrandan kaldır</string>
@@ -90,23 +84,6 @@
     <string name="msg_home_key_tv">Ana Ekran tuşu artık TV\'nin kendi arayüzünü açar</string>
     <string name="msg_home_key_eftv">Ana Ekran tuşu artık Eftv için hazır</string>
     <string name="msg_stepped_aside">Eftv üst üste kapandı, Ana Ekran tuşu TV\'ye bırakıldı</string>
-    <string name="input_open">Bu girişe geç</string>
-    <string name="live_no_picture">Görüntü gelmedi · Diğer yollar için Tamam</string>
-    <string name="live_no_signal">Sinyal yok</string>
-    <string name="live_weak">Sinyal zayıf</string>
-    <string name="live_audio">Yalnızca ses</string>
-    <string name="live_blocked">Bu yayın çocuk kilidiyle kapalı</string>
-    <string name="live_no_channel">Bu numarada kanal yok</string>
-    <string name="live_failed">TV bu girişi açmadı, başka bir yol seç</string>
-    <string name="live_with_stock">TV\'nin kendi arayüzünde aç</string>
-    <string name="live_with_stock_sub">Girişi oradan seç; dönmek için Ana Ekran\'a bas</string>
-    <string name="live_with_own">Eftv\'nin içinde aç</string>
-    <string name="live_ways">Açma yolu seç</string>
-    <string name="set_inputs">Canlı TV ve HDMI</string>
-    <string name="set_inputs_sub">Girişleri aç ya da ana ekrana ekle</string>
-    <string name="set_inputs_home">Ana ekranda göster</string>
-    <string name="set_report">Giriş bilgileri</string>
-    <string name="set_report_sub">HDMI ya da canlı TV açılmıyorsa gerekir</string>
     <string name="net_wifi">Wi-Fi</string>
     <string name="net_cable">Kablo</string>
     <string name="net_none">Bağlı değil</string>

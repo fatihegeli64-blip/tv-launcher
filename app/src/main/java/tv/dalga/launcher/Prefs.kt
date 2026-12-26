@@ -26,11 +26,6 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("ambient", true)
         set(v) = sp.edit().putBoolean("ambient", v).apply()
 
-    /** Canlı TV ve HDMI girişleri ana ekranda bir satır olarak dursun mu? */
-    var inputs: Boolean
-        get() = sp.getBoolean("inputs", false)
-        set(v) = sp.edit().putBoolean("inputs", v).apply()
-
     /** Korumanın öne geçtiği son TV açılışı ve o andaki sürüm. */
     var guardedBoot: Int
         get() = sp.getInt("guarded_boot", -1)
@@ -40,22 +35,6 @@ class Prefs(ctx: Context) {
     var asked: Set<String>
         get() = sp.getStringSet("asked", null).orEmpty()
         set(v) = sp.edit().putStringSet("asked", v).apply()
-
-    /** Kullanıcının seçip kullandığı açma yolu: TV'deki ekranın adı ya da [Inputs.OWN]. */
-    fun route(live: Boolean): String? = sp.getString(if (live) "route_live" else "route_port", null)
-
-    fun setRoute(live: Boolean, v: String) = sp.edit().putString(if (live) "route_live" else "route_port", v).apply()
-
-    /** Girişleri açma denemelerinin son satırları; "Giriş bilgileri" sayfasında görünür. */
-    val trail: List<String>
-        get() = sp.getString("trail", null)?.split('\n').orEmpty()
-
-    fun note(text: String) = sp.edit().putString("trail", (trail + text.replace('\n', ' ')).takeLast(8).joinToString("\n")).apply()
-
-    /** Canlı yayında en son izlenen kanalın adresi. */
-    var lastChannel: String?
-        get() = sp.getString("channel", null)
-        set(v) = sp.edit().putString("channel", v).apply()
 
     /** Son çökmelerin zamanları. Süreç kapanmak üzereyken yazıldığı için diske hemen işlenir. */
     var crashes: List<Long>

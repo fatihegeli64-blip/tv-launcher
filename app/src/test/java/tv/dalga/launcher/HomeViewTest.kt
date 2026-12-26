@@ -24,16 +24,10 @@ class HomeViewTest {
     @Test fun `bolumler arasinda yukari asagi gezilir`() {
         val s = Stage()
         assertEquals(Section.DOCK, s.view.section)
-        s.key(KEYCODE_DPAD_DOWN); assertEquals(Section.INPUTS, s.view.section)
-        s.key(KEYCODE_DPAD_DOWN); assertEquals(Section.GRID, s.view.section)
-        s.key(KEYCODE_DPAD_UP, 3); assertEquals(Section.TOP, s.view.section)
-        s.key(KEYCODE_BACK); assertEquals(Section.DOCK, s.view.section)
-    }
-
-    @Test fun `giris yoksa satir atlanir`() {
-        val s = Stage(inputs = 0)
         s.key(KEYCODE_DPAD_DOWN); assertEquals(Section.GRID, s.view.section)
         s.key(KEYCODE_DPAD_UP); assertEquals(Section.DOCK, s.view.section)
+        s.key(KEYCODE_DPAD_UP); assertEquals(Section.TOP, s.view.section)
+        s.key(KEYCODE_BACK); assertEquals(Section.DOCK, s.view.section)
     }
 
     @Test fun `tamam odaktaki uygulamayi acar`() {
@@ -60,7 +54,7 @@ class HomeViewTest {
     }
 
     @Test fun `eksik son satirda asagi son uygulamaya iner ve disari tasmaz`() {
-        val s = Stage(inputs = 0) // 17 uygulama: 5+5+5+2
+        val s = Stage() // 17 uygulama: 5+5+5+2
         s.key(KEYCODE_DPAD_DOWN)
         s.key(KEYCODE_DPAD_RIGHT, 9)
         s.key(KEYCODE_DPAD_DOWN, 9)
@@ -111,9 +105,9 @@ class HomeViewTest {
         assertTrue(s.host.log.isEmpty())
     }
 
-    @Test fun `icerik satiri girislerle izgara arasindadir ve icerigi acar`() {
+    @Test fun `icerik satiri uygulamalarla izgara arasindadir ve icerigi acar`() {
         val s = Stage(watch = 4)
-        s.key(KEYCODE_DPAD_DOWN, 2); assertEquals(Section.WATCH, s.view.section)
+        s.key(KEYCODE_DPAD_DOWN); assertEquals(Section.WATCH, s.view.section)
         s.key(KEYCODE_DPAD_RIGHT); s.key(KEYCODE_DPAD_CENTER)
         assertEquals(listOf("watch:Bozkırın Sesi"), s.host.log)
         s.view.resumeScene(); s.settle()
@@ -168,7 +162,7 @@ class HomeViewTest {
 
     @Test fun `on afisli icerik satiri 1080p'de bir bucuk megabayti asmaz`() {
         val s = Stage(watch = 10)
-        s.key(KEYCODE_DPAD_DOWN, 2)
+        s.key(KEYCODE_DPAD_DOWN)
         repeat(10) { s.settle(); s.key(KEYCODE_DPAD_RIGHT) }
         s.settle()
         s.store.retain(s.watchEntries)
@@ -202,13 +196,6 @@ class HomeViewTest {
         s.key(KEYCODE_DPAD_DOWN); s.key(KEYCODE_DPAD_RIGHT); s.settle(); s.key(KEYCODE_DPAD_UP)
         assertEquals(HomeView.Section.TOP, s.view.section)
         s.settle(); assertFalse(s.view.animating)
-    }
-
-    @Test fun `giriste basili tutunca acma yollari gelir`() {
-        val s = Stage()
-        s.key(KEYCODE_DPAD_DOWN); assertEquals(HomeView.Section.INPUTS, s.view.section)
-        s.hold(KEYCODE_DPAD_CENTER)
-        assertEquals("ways:Canlı TV", s.host.log.last())
     }
 
     @Test fun `icerikler kalkinca odak uygulamaya iner`() {

@@ -14,12 +14,6 @@
     <string name="opening">Opening…</string>
     <string name="moving">Move with left and right, drop with OK</string>
 
-    <string name="input_live">Live TV</string>
-    <string name="input_connected">Device connected</string>
-    <string name="input_standby">Connected device on standby</string>
-    <string name="input_disconnected">No device connected</string>
-    <string name="input_live_sub">Go to channels</string>
-
     <string name="menu_open">Open</string>
     <string name="menu_pin">Add to home screen</string>
     <string name="menu_unpin">Remove from home screen</string>
@@ -90,23 +84,6 @@
     <string name="msg_home_key_tv">The Home button now opens the TV\'s own home</string>
     <string name="msg_home_key_eftv">The Home button is ready for Eftv</string>
     <string name="msg_stepped_aside">Eftv kept closing, so the Home button was handed back to the TV</string>
-    <string name="input_open">Switch to this input</string>
-    <string name="live_no_picture">No picture · Press OK for other ways</string>
-    <string name="live_no_signal">No signal</string>
-    <string name="live_weak">Weak signal</string>
-    <string name="live_audio">Audio only</string>
-    <string name="live_blocked">Blocked by parental controls</string>
-    <string name="live_no_channel">No channel with this number</string>
-    <string name="live_failed">The TV refused. Choose another way</string>
-    <string name="live_with_stock">Open in the TV\'s own home</string>
-    <string name="live_with_stock_sub">Pick the input there; press Home to come back</string>
-    <string name="live_with_own">Open inside Eftv</string>
-    <string name="live_ways">Choose how to open</string>
-    <string name="set_inputs">Live TV and HDMI</string>
-    <string name="set_inputs_sub">Open inputs or add them to home</string>
-    <string name="set_inputs_home">Show on the home screen</string>
-    <string name="set_report">Input details</string>
-    <string name="set_report_sub">Needed when HDMI or live TV does not open</string>
     <string name="net_wifi">Wi-Fi</string>
     <string name="net_cable">Cable</string>
     <string name="net_none">Not connected</string>

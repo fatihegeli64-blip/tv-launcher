@@ -81,13 +81,6 @@
             </intent-filter>
         </activity-alias>
 
-        <activity
-            android:name=".InputActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density|fontScale"
-            android:exported="false"
-            android:resizeableActivity="false"
-            android:screenOrientation="landscape" />
-
         <service
             android:name=".HomeGuardService"
             android:exported="true"

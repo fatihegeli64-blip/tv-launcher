@@ -59,11 +59,9 @@ class FakeHost : HomeView.Host {
     var opened: String? = null
     lateinit var onMenu: (AppEntry) -> Unit
     override fun open(a: AppEntry) { log += "open:${a.label}" }
-    override fun menu(i: InputEntry) { log += "ways:${i.label}" }
     override fun open(w: WatchEntry) { log += "watch:${w.title}" }
     override fun shelfShown(a: AppEntry) { shelf = a.label }
     var shelf: String? = null
-    override fun open(i: InputEntry) { log += "input:${i.label}" }
     override fun menu(a: AppEntry) { log += "menu:${a.label}"; if (::onMenu.isInitialized) onMenu(a) }
     override fun addToDock() { log += "add" }
     override fun top(id: Int) { log += "top:$id" }
@@ -71,7 +69,7 @@ class FakeHost : HomeView.Host {
     override fun lastOpened(a: AppEntry) = opened
 }
 
-class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: Int = 7, inputs: Int = 3, watch: Int = 0, shelf: Int = 0) {
+class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: Int = 7, watch: Int = 0, shelf: Int = 0) {
     val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     private val apps = DEMO.take(count).associateBy { "app." + it.name.lowercase().filter(Char::isLetterOrDigit) }
     private val renderer = DemoRenderer(activity, apps)
@@ -95,10 +93,6 @@ class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: 
         view.setTop(listOf(HomeView.TOP_SEARCH to "Ara", HomeView.TOP_NETWORK to "Ağ", HomeView.TOP_SETTINGS to "Ayarlar"))
         view.setNetwork(R.drawable.ic_wifi, "Wi-Fi")
         view.setClock("21:42", "26 Aralık Cumartesi")
-        view.setInputs(List(inputs) {
-            if (it == 0) InputEntry("Canlı TV", R.drawable.ic_tv, "Kanallara geç", listOf("t"), null)
-            else InputEntry("HDMI $it", R.drawable.ic_hdmi, "Cihaz bağlı", listOf("h$it"), null)
-        })
         view.setApps(entries.take(dockSize), entries.sortedBy { it.label })
         watchEntries = List(watch) { i -> demoWatch(i) }
         view.setWatch(watchEntries)

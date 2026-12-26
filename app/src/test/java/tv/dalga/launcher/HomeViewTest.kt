@@ -49,6 +49,14 @@ class HomeViewTest {
         assertEquals(listOf("menu:YouTube"), s.host.log)
         s.key(KEYCODE_MENU)
         assertEquals("menu:YouTube", s.host.log.last())
+
+        // Bazı kumandalar basılı tutmayı süreyle değil tek bir FLAG_LONG_PRESS olayıyla bildirir.
+        val code = KEYCODE_DPAD_CENTER
+        s.host.log.clear()
+        s.view.onKeyDown(code, android.view.KeyEvent(5, 5, 0, code, 0))
+        s.view.onKeyDown(code, android.view.KeyEvent(5, 5, 0, code, 1, 0, -1, 0, android.view.KeyEvent.FLAG_LONG_PRESS))
+        s.view.onKeyUp(code, android.view.KeyEvent(5, 5, 1, code, 0))
+        assertEquals(listOf("menu:YouTube"), s.host.log)
     }
 
     @Test fun `eksik son satirda asagi son uygulamaya iner ve disari tasmaz`() {
@@ -101,6 +109,44 @@ class HomeViewTest {
         s.key(KEYCODE_BACK)
         assertFalse(s.view.panel.isOpen)
         assertTrue(s.host.log.isEmpty())
+    }
+
+    private fun Stage.tap(x: Float, y: Float) {
+        val t = android.os.SystemClock.uptimeMillis()
+        val e = android.view.MotionEvent.obtain(t, t + 30, android.view.MotionEvent.ACTION_UP, x, y, 0)
+        view.onTouchEvent(e)
+        e.recycle()
+    }
+
+    @Test fun `fare kaydirilmis ekranda gorunen karta tiklar`() {
+        val s = Stage()
+        s.tap(200f, 664f)
+        assertEquals("open:YouTube", s.host.log.last())
+        s.key(KEYCODE_DPAD_DOWN, 4); s.settle()
+        // Izgaraya inilmişken eski ana ekran sırasının yeri artık bir ızgara kartıdır.
+        s.tap(200f, 664f)
+        assertEquals(Section.GRID, s.view.section)
+        assertEquals("open:Spotify", s.host.log.last())
+        s.settle()
+        val n = s.host.log.size
+        s.tap(1900f, 1070f)
+        assertEquals(n, s.host.log.size)
+    }
+
+    @Test fun `bozuk ikon launcher'i dusurmez`() {
+        val s = Stage()
+        val bad = object : ArtRenderer(s.activity, android.graphics.Typeface.DEFAULT) {
+            override fun icon(a: AppEntry) = object : android.graphics.drawable.ColorDrawable() {
+                override fun draw(c: android.graphics.Canvas) = throw IllegalStateException("bozuk")
+            }
+        }
+        val a = AppEntry("x.bad", "x.bad.M", "Bozuk", 1, false, false)
+        bad.analyze(a)
+        val store = ArtStore(s.activity, bad, hardware = false).apply { configure(20, 32, 18) }
+        store.get(a, ArtStore.Kind.CARD)
+        Work.art.submit {}.get()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals(null, store.get(a, ArtStore.Kind.CARD))
     }
 
     @Test fun `duragan ekranda kare istenmez`() {

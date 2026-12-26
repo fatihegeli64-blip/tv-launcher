@@ -173,7 +173,7 @@ class Backdrop(private val hardware: Boolean) {
     var previous: Bitmap? = null
         private set
 
-    /** [previous] üstünde [current] görünürlüğü. */
+    /** [previous] (ilk açılışta düz zemin) üstünde [current] görünürlüğü. */
     val mix = Spring(1f, 7f, 0.004f)
     var onReady: () -> Unit = {}
 
@@ -204,7 +204,8 @@ class Backdrop(private val hardware: Boolean) {
     private fun swap(b: Bitmap) {
         previous = current
         current = b
-        if (previous == null) mix.snap(1f) else { mix.snap(0f); mix.target = 1f }
+        mix.snap(0f)
+        mix.target = 1f
         onReady()
     }
 

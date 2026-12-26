@@ -213,6 +213,7 @@ class HomeActivity : Activity(), HomeView.Host {
     override fun lastOpened(a: AppEntry): String? {
         val t = prefs.lastOpened(a.pkg)
         if (t == 0L) return null
+        if (System.currentTimeMillis() - t < DateUtils.MINUTE_IN_MILLIS) return getString(R.string.just_now)
         return DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
     }
 
@@ -375,6 +376,13 @@ class HomeActivity : Activity(), HomeView.Host {
             }
         }
         if (!start(Intent(Settings.ACTION_HOME_SETTINGS))) view.flash(getString(R.string.msg_no_home_setting))
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        // Üretici launcher'ı yüksek öncelikle kayıtlıysa sistem seçimi kabul eder ama uygulamaz.
+        if (result == RESULT_OK && !Device.isDefaultHome(this)) view.flash(getString(R.string.msg_home_ignored))
+        view.panel.refresh()
     }
 
     private fun openStockHome() {

@@ -144,7 +144,9 @@ open class HomeView(
     }
 
     fun setInputs(list: List<InputEntry>) {
-        inputs = list.map { Cell(null, it) }
+        val old = inputs
+        // Durum değişince (ör. konsol açıldı) odak animasyonu baştan başlamasın.
+        inputs = list.map { i -> Cell(null, i).apply { old.firstOrNull { it.input!!.label == i.label }?.let { f.snap(it.f.value) } } }
         inputIndex = inputIndex.coerceIn(0, max(0, inputs.size - 1))
         if (section == Section.INPUTS && inputs.isEmpty()) section = Section.DOCK
         measureLabels()
@@ -333,7 +335,7 @@ open class HomeView(
                     okDown = true
                     longHandled = false
                     if (!panel.isOpen) { press.target = 1f; invalidate() }
-                } else if (okDown && !longHandled && e.eventTime - e.downTime >= LONG_PRESS_MS) {
+                } else if (okDown && !longHandled && (e.isLongPress || e.eventTime - e.downTime >= LONG_PRESS_MS)) {
                     longHandled = true
                     press.target = 0f
                     longPress()
@@ -512,7 +514,9 @@ open class HomeView(
         if (moving) { finishMove(); return true }
         for (s in Section.entries) {
             val cells = cells(s)
-            for (i in cells.indices) {
+            // Yalnızca ekranda olanlar: kaydırılıp çıkmış kutuların son konumu geçersizdir.
+            if (s != Section.GRID && camera.value > 160f) continue
+            for (i in if (s == Section.GRID) firstCard()..<lastCard() else cells.indices) {
                 if (!cells[i].box.contains(e.x, e.y)) continue
                 section = s
                 when (s) {
@@ -664,12 +668,14 @@ open class HomeView(
         dst.set(0f, 0f, width.toFloat(), height.toFloat())
         val prev = backdrop.previous
         val m = backdrop.mix.value.coerceIn(0f, 1f)
-        if (prev != null && m < 1f) {
-            image.alpha = 255
-            crop(prev)
-            c.drawBitmap(prev, src, dst, image)
+        if (m < 1f) {
+            if (prev == null) c.drawColor(palette.low) else {
+                image.alpha = 255
+                crop(prev)
+                c.drawBitmap(prev, src, dst, image)
+            }
         }
-        image.alpha = if (prev == null) 255 else (m * 255).roundToInt()
+        image.alpha = (m * 255).roundToInt()
         crop(cur)
         c.drawBitmap(cur, src, dst, image)
     }
@@ -818,12 +824,14 @@ open class HomeView(
             c.drawText(allApps, MX * u, base * u, titlePaint)
         }
 
-        val first = (((cam - gt - 20f) / PITCH).toInt()).coerceAtLeast(0) * COLS
-        val last = min((((cam + 540f - gt) / PITCH).toInt() + 1) * COLS, grid.size)
         var focused = -1
-        for (i in first until last) if (i == gridIndex && section == Section.GRID) focused = i else gridCard(c, i, gt)
+        for (i in firstCard() until lastCard()) if (i == gridIndex && section == Section.GRID) focused = i else gridCard(c, i, gt)
         if (focused >= 0) gridCard(c, focused, gt)
     }
+
+    /** Ekrandaki ızgara kartlarının aralığı. */
+    private fun firstCard() = min(((camera.value - gridTop() - 20f) / PITCH).toInt().coerceAtLeast(0) * COLS, grid.size)
+    private fun lastCard() = min((((camera.value + 540f - gridTop()) / PITCH).toInt() + 1) * COLS, grid.size)
 
     private fun gridCard(c: Canvas, i: Int, gt: Float) {
         val cell = grid[i]

@@ -14,7 +14,7 @@ class HomeGuardService : AccessibilityService() {
 
     override fun onServiceConnected() {
         val others = AppRepository.otherHomes(this)
-        homes = others.mapTo(HashSet()) { it.name }
+        homes = AppRepository.homeClasses(others)
         // Diğer uygulamaların olayları bu sürece hiç gelmesin.
         serviceInfo = serviceInfo.apply {
             packageNames = others.map { it.packageName }.distinct().ifEmpty { listOf(packageName) }.toTypedArray()

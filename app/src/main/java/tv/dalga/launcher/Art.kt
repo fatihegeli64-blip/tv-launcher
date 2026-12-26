@@ -55,10 +55,14 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
     private val pm = ctx.packageManager
 
     protected open fun icon(a: AppEntry): Drawable? = try {
-        pm.getActivityIcon(ComponentName(a.pkg, a.cls))
+        val own = pm.getActivityIcon(ComponentName(a.pkg, a.cls))
+        // Bazı TV uygulamaları ikon yerine de geniş afişini verir; kare kutuda paketin kendi ikonu daha iyi durur.
+        if (!isWide(own)) own else pm.getApplicationIcon(a.pkg).takeIf { !isWide(it) } ?: own
     } catch (e: Exception) {
         null
     }
+
+    private fun isWide(d: Drawable) = d.intrinsicWidth > d.intrinsicHeight * 1.3f
 
     protected open fun banner(a: AppEntry): Drawable? = try {
         pm.getActivityBanner(ComponentName(a.pkg, a.cls)) ?: pm.getApplicationBanner(a.pkg)
@@ -66,14 +70,20 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
         null
     }
 
-    /** Baskın rengi ve arka plan ışığı için küçük görseli çıkarır. */
+    /** Baskın rengi ve arka plan ışığı için küçük görseli çıkarır. Bozuk ikonlu uygulama varsayılan rengi alır. */
     fun analyze(a: AppEntry) {
         val n = AppEntry.THUMB
-        val icon = try { icon(a) } catch (e: OutOfMemoryError) { null }
-        if (icon == null) {
-            a.thumb = IntArray(n * n) { a.color }
-            return
+        try {
+            icon(a)?.let { analyze(a, it, n) }
+        } catch (e: Exception) {
+            // Başka bir uygulamanın hatalı çizimi ana ekranı düşürmemeli.
+        } catch (e: OutOfMemoryError) {
+            // Dev boyutlu ikon.
         }
+        if (a.thumb == null) a.thumb = IntArray(n * n) { a.color }
+    }
+
+    private fun analyze(a: AppEntry, icon: Drawable, n: Int) {
         val probe = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
         drawFull(icon, Canvas(probe), 48f, 48f)
         val px = IntArray(48 * 48)
@@ -293,7 +303,7 @@ class ArtStore(
         a.pending = a.pending or bit
         val size = tileSize
         Work.art.execute {
-            val bitmap = try { load(a, kind) } catch (e: OutOfMemoryError) { null }
+            val bitmap = try { load(a, kind) } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
             Work.main.post {
                 // Kart üretilemediyse bit açık kalır; her karede yeniden denenmez.
                 if (bitmap == null) return@post

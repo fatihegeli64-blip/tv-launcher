@@ -12,6 +12,7 @@
     <string name="add_app_sub">Ana ekrana koymak istediğin uygulamayı seç</string>
     <string name="hold_for_options">Seçenekler için Tamam tuşunu basılı tut</string>
     <string name="last_opened">Son açılış: %s</string>
+    <string name="just_now">az önce</string>
     <string name="opening">Açılıyor…</string>
     <string name="moving">Sol ve sağ ile taşı, Tamam ile bırak</string>
 
@@ -46,7 +47,7 @@
     <string name="set_default">Varsayılan ana ekran yap</string>
     <string name="set_default_on">Dalga varsayılan ana ekran</string>
     <string name="set_guard">Ana ekran koruması</string>
-    <string name="set_guard_sub">TV kendi arayüzünü açarsa Dalga\'ya döner</string>
+    <string name="set_guard_sub">TV\'nin arayüzü yerine Dalga açılır</string>
     <string name="set_stock">TV\'nin kendi arayüzünü aç</string>
     <string name="set_about">Sürüm %s</string>
     <string name="on">Açık</string>
@@ -61,6 +62,7 @@
     <string name="msg_clean_none">Bellek zaten temiz</string>
     <string name="msg_cannot_open">%s açılamadı</string>
     <string name="msg_no_home_setting">Bu TV ana ekran seçimini menüden sunmuyor. README\'deki ADB komutunu kullan.</string>
+    <string name="msg_home_ignored">TV kendi arayüzünde ısrar ediyor. Ana ekran korumasını aç.</string>
     <string name="msg_no_settings">Bu ayar ekranı TV\'de bulunamadı</string>
     <string name="msg_no_stock">TV\'nin kendi arayüzü bulunamadı</string>
     <string name="msg_dock_empty">Eklenecek başka uygulama yok</string>

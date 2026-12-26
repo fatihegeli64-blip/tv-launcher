@@ -1,30 +1,39 @@
 #!/usr/bin/env sh
 # Dalga'yı TV'ye kurar ve ana ekran yapar.
-# Kullanım: scripts/kur.sh <TV-IP> [apk] [--koruma]
+# Kullanım: scripts/kur.sh <TV-IP> [apk]
 set -eu
-IP="${1:?Kullanım: scripts/kur.sh <TV-IP> [apk] [--koruma]}"; shift
-APK="app/build/outputs/apk/release/app-release.apk"; GUARD=0
-for a in "$@"; do case "$a" in --koruma) GUARD=1 ;; *) APK="$a" ;; esac; done
+IP="${1:?Kullanım: scripts/kur.sh <TV-IP> [apk]}"
+APK="${2:-app/build/outputs/apk/release/app-release.apk}"
 PKG=tv.dalga.launcher
 SVC="$PKG/$PKG.HomeGuardService"
-case "$IP" in *:*) TV="$IP" ;; *) TV="$IP:5555" ;; esac
 
-adb connect "$TV"
+case "$IP" in
+    emulator-*) TV="$IP" ;;
+    *:*) TV="$IP"; adb connect "$TV" ;;
+    *) TV="$IP:5555"; adb connect "$TV" ;;
+esac
 echo "TV ekranında izin penceresi çıkarsa onaylayın."
 adb -s "$TV" wait-for-device
 adb -s "$TV" install -r "$APK"
-# Kodu kurulumda makine koduna çevirir; ilk açılıştan itibaren akıcı çalışır.
+
+echo "Makine koduna derleniyor, birkaç dakika sürebilir..."
 adb -s "$TV" shell cmd package compile -m speed -f $PKG
 adb -s "$TV" shell cmd package set-home-activity $PKG/.HomeActivity
 
-if [ "$GUARD" = 1 ]; then
-    CUR=$(adb -s "$TV" shell settings get secure enabled_accessibility_services | tr -d '\r')
-    case "$CUR" in
-        *"$SVC"*) ;;
-        null|"") adb -s "$TV" shell settings put secure enabled_accessibility_services "$SVC" ;;
-        *) adb -s "$TV" shell settings put secure enabled_accessibility_services "$CUR:$SVC" ;;
-    esac
-    adb -s "$TV" shell settings put secure accessibility_enabled 1
-fi
+# TV'nin launcher'ı yüksek öncelikle kayıtlıysa üstteki komut "Success" der ama etkisi olmaz. Sonuca bak.
+NOW=$(adb -s "$TV" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r' | tail -n 1)
+case "$NOW" in
+    $PKG/*) echo "Dalga varsayılan ana ekran oldu." ;;
+    *)
+        echo "TV kendi ana ekranında ısrar ediyor ($NOW). Ana ekran koruması açılıyor."
+        CUR=$(adb -s "$TV" shell settings get secure enabled_accessibility_services | tr -d '\r')
+        case "$CUR" in
+            *"$SVC"*) ;;
+            null|"") adb -s "$TV" shell settings put secure enabled_accessibility_services "$SVC" ;;
+            *) adb -s "$TV" shell settings put secure enabled_accessibility_services "$CUR:$SVC" ;;
+        esac
+        adb -s "$TV" shell settings put secure accessibility_enabled 1
+        ;;
+esac
 adb -s "$TV" shell am start -n $PKG/.HomeActivity
 echo "Tamam. Kumandadan Ana Ekran tuşuna basıp deneyin."

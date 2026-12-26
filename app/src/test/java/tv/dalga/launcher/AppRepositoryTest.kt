@@ -43,6 +43,12 @@ class AppRepositoryTest {
         assertSame(apps[0], repo.scan(apps)[0])
     }
 
+    @Test fun `ana ekran korumasi takma adin arkasindaki sinifi da tanir`() {
+        val alias = android.content.pm.ActivityInfo().apply { name = "tv.stock.HomeScreen"; targetActivity = "tv.stock.MainActivity" }
+        val plain = android.content.pm.ActivityInfo().apply { name = "tv.other.Home" }
+        assertEquals(setOf("tv.stock.HomeScreen", "tv.stock.MainActivity", "tv.other.Home"), AppRepository.homeClasses(listOf(alias, plain)))
+    }
+
     @Test fun `anlik goruntu diske yazilip aynen okunur, bozuk dosya cokertmez`() {
         val a = AppEntry("p", "p.M", "Şırınga İğne", 7, true, false).apply { color = 0xFF123456.toInt(); thumb = IntArray(144) { it } }
         repo.saveSnapshot(listOf(a))

@@ -34,17 +34,13 @@ Bilgisayarda [adb](https://developer.android.com/tools/releases/platform-tools) 
 
 4. TV'de çıkan izin penceresini onayla.
 
-Betik uygulamayı kurar, önceden makine koduna derler ve varsayılan ana ekran yapar.
+Betik uygulamayı kurar, önceden makine koduna derler ve varsayılan ana ekran yapar. TV kendi arayüzünde ısrar ederse **Ana ekran koruması**nı da açar.
 
-### Ana Ekran tuşu hâlâ TV'nin arayüzünü açıyorsa
+### Ana ekran koruması
 
-Bazı TV'ler bu tuşu doğrudan kendi arayüzüne bağlar. **Ana ekran koruması** bunu yakalayıp Dalga'yı açar:
+Bazı TV'lerin kendi launcher'ı yüksek öncelikle kayıtlıdır: sistem Dalga'yı varsayılan yapmayı kabul eder ama Ana Ekran tuşu yine eski arayüzü açar. Koruma, o arayüz açıldığı anda Dalga'yı öne getiren küçük bir erişilebilirlik servisidir. Yalnızca TV'nin ana ekranının açılıp açılmadığına bakar, ekran içeriğini okumaz.
 
-```sh
-scripts/kur.sh 192.168.1.50 dalga.apk --koruma
-```
-
-Windows'ta ya da ADB olmadan: Dalga'da **Ayarlar > Ana ekran koruması**, açılan erişilebilirlik ekranında **Dalga ana ekran koruması**nı aç. Servis yalnızca TV'nin ana ekranının açılıp açılmadığına bakar, ekran içeriğini okumaz.
+Elle açmak için: Dalga'da **Ayarlar > Ana ekran koruması**, sonra **Dalga ana ekran koruması**.
 
 ### Geri dönmek
 
@@ -77,6 +73,8 @@ Android SDK 35 ve JDK 17 veya üstü gerekir.
 | Kartlar hazır boyutta diske yazılır, bellekte en çok 14 MB ([Art](app/src/main/java/tv/dalga/launcher/Art.kt)) | İkonlar her açılışta paketlerden okunmaz |
 | Uygulama listesi diskten gelir, tarama arkadan yapılır | İlk karede dolu ekran |
 | Ekran durağanken kare çizilmez | Boştayken işlemci ve GPU kullanılmaz |
+
+1 GB RAM'li Android 9 TV emülatöründe (720p) bellek kullanımı 22-23 MB ölçüldü. Emülatörün grafik belleği bu sayıya dahil değildir.
 
 ## Lisanslar
 

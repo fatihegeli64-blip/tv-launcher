@@ -154,5 +154,12 @@ class AppRepository(private val ctx: Context, private val renderer: ArtRenderer)
             .mapNotNull { it.activityInfo }
             // Settings içindeki FallbackHome gerçek bir ana ekran değil, açılışta görünen boş ekrandır.
             .filter { it.packageName != ctx.packageName && !it.name.endsWith("FallbackHome") }
+
+        /**
+         * Ana ekran pencerelerinin sınıf adları. Launcher'lar HOME'a çoğu zaman activity-alias ile kaydolur;
+         * pencere olayında ise takma ad değil asıl sınıf görünür, bu yüzden ikisi de gerekir.
+         */
+        fun homeClasses(homes: List<ActivityInfo>): Set<String> =
+            homes.flatMapTo(HashSet()) { listOfNotNull(it.name, it.targetActivity) }
     }
 }

@@ -105,8 +105,10 @@ class HomeActivity : Activity(), HomeView.Host {
         })
         updateClock()
         network.start()
-        inputs.start()
-        loadInputs()
+        if (prefs.inputs) {
+            inputs.start()
+            loadInputs()
+        }
         if (prefs.forYou) forYou.start()
         loadForYou()
     }
@@ -205,7 +207,7 @@ class HomeActivity : Activity(), HomeView.Host {
     }
 
     private fun loadInputs() = Work.io.execute {
-        val list = inputs.load()
+        val list = if (prefs.inputs) inputs.load() else emptyList()
         Work.main.post { view.setInputs(list) }
     }
 
@@ -394,6 +396,27 @@ class HomeActivity : Activity(), HomeView.Host {
         view.invalidate()
     }
 
+    /** Ayarlar'daki sayfa: girişler ana ekranda görünmese de buradan açılır. */
+    private fun openInputs() = Work.io.execute {
+        val list = inputs.load()
+        Work.main.post {
+            if (isDestroyed || !view.panel.isOpen) return@post
+            view.panel.push(PanelPage(getString(R.string.set_inputs), null) {
+                buildList {
+                    for (i in list) add(PanelRow(i.icon, i.label, i.sub) { view.panel.close(); open(i) })
+                    add(PanelRow(R.drawable.ic_home, getString(R.string.set_inputs_home), value = getString(if (prefs.inputs) R.string.on else R.string.off)) {
+                        prefs.inputs = !prefs.inputs
+                        if (prefs.inputs) inputs.start() else inputs.stop()
+                        loadInputs()
+                        view.panel.refresh()
+                    })
+                    add(PanelRow(R.drawable.ic_info, getString(R.string.set_report), getString(R.string.set_report_sub)) { openReport() })
+                }
+            })
+            view.invalidate()
+        }
+    }
+
     private fun openReport() {
         Work.io.execute {
             val rows = Inputs.report(this, inputs.load()).map { (name, value) -> PanelRow(R.drawable.ic_info, name, value) {} }
@@ -529,6 +552,7 @@ class HomeActivity : Activity(), HomeView.Host {
                     view.ambientEnabled = prefs.ambient
                     view.panel.refresh()
                 })
+                add(PanelRow(R.drawable.ic_hdmi, getString(R.string.set_inputs), getString(R.string.set_inputs_sub)) { openInputs() })
                 add(PanelRow(R.drawable.ic_hide, getString(R.string.set_hidden), value = prefs.hidden.size.toString()) { openHidden() })
                 val owns = Device.ownsHomeKey(this@HomeActivity)
                 add(PanelRow(R.drawable.ic_home, getString(R.string.set_home_key), getString(R.string.set_home_key_sub), getString(if (owns) R.string.app_name else R.string.home_key_tv)) {
@@ -547,7 +571,6 @@ class HomeActivity : Activity(), HomeView.Host {
                     })
                 }
                 add(PanelRow(R.drawable.ic_back, getString(R.string.set_stock)) { openStockHome() })
-                add(PanelRow(R.drawable.ic_info, getString(R.string.set_report), getString(R.string.set_report_sub)) { openReport() })
                 add(PanelRow(R.drawable.ic_info, getString(R.string.set_about, BuildConfig.VERSION_NAME), enabled = false) {})
             }
         })

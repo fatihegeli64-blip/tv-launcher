@@ -70,12 +70,15 @@ class ShotsTest {
     }
 
     @Test fun shelf() {
-        val s = Stage(watch = 6, shelf = 5)
+        val s = Stage(inputs = 0, watch = 6, shelf = 5)
         s.shot("u1-youtube")
         s.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT, 2); s.settle(); s.shot("u2-prime")
         s.key(android.view.KeyEvent.KEYCODE_DPAD_UP); s.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT); s.settle(); s.shot("u3-icerik")
-        s.key(android.view.KeyEvent.KEYCODE_DPAD_DOWN, 3); s.settle(); s.shot("u4-senin-icin")
+        s.key(android.view.KeyEvent.KEYCODE_DPAD_DOWN, 2); s.settle(); s.shot("u4-senin-icin")
         s.key(android.view.KeyEvent.KEYCODE_BACK); s.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT, 6); s.settle(); s.shot("u5-iceriksiz")
+        s.view.setNetwork(R.drawable.ic_offline, "Bağlı değil")
+        s.key(android.view.KeyEvent.KEYCODE_BACK); s.settle(); s.shot("u6-agsiz")
+        s.key(android.view.KeyEvent.KEYCODE_DPAD_UP, 2); s.key(android.view.KeyEvent.KEYCODE_DPAD_LEFT); s.settle(); s.shot("u7-ag-odakta")
     }
 
     @Test fun search() {

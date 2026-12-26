@@ -1134,9 +1134,9 @@ open class HomeView(
         for (i in top.indices.reversed()) {
             val cell = top[i]
             val f = cell.f.value.coerceIn(0f, 1f)
-            // Ağ durumu üstüne gelmeden de okunur.
-            val label = if (cell.id == TOP_NETWORK) 1f else f
-            val w = PILL + (cell.textW + 12f) * label
+            // Ağ durumu üstüne gelmeden de görünür: yeşil bağlı, kırmızı bağlı değil.
+            val dot = if (cell.id == TOP_NETWORK) 13f else 0f
+            val w = PILL + dot + (cell.textW + 12f) * f
             val left = right - w
             cell.box.set(left * u, (TOP_CY - PILL / 2) * u, right * u, (TOP_CY + PILL / 2) * u)
             fill.color = if (f > 0.5f) palette.focus else palette.text
@@ -1150,11 +1150,16 @@ open class HomeView(
                 else -> R.drawable.ic_settings
             }
             icons.draw(c, icon, (left + PILL / 2) * u, TOP_CY * u, 19 * u, ink, (fade * 255).toInt())
-            if (label > 0.5f) {
+            if (dot > 0f) {
+                fill.color = if (networkIcon == R.drawable.ic_offline) OFFLINE else ONLINE
+                fill.alpha = (fade * 255).toInt()
+                c.drawCircle((left + PILL + 1f) * u, TOP_CY * u, 4 * u, fill)
+            }
+            if (f > 0.5f) {
                 boldPaint.textSize = 13 * u
                 boldPaint.color = ink
-                boldPaint.alpha = ((label - 0.5f) * 2 * 255 * fade).toInt()
-                c.drawText(cell.text, (left + PILL - 3f) * u, (TOP_CY + 4.6f) * u, boldPaint)
+                boldPaint.alpha = ((f - 0.5f) * 2 * 255 * fade).toInt()
+                c.drawText(cell.text, (left + PILL - 3f + dot) * u, (TOP_CY + 4.6f) * u, boldPaint)
             }
             right = left - 10f
         }
@@ -1480,6 +1485,8 @@ open class HomeView(
         // 960x540 birimlik sahne ölçüleri. 48 birimlik kenar payı TV'lerin overscan kırpmasını karşılar.
         private const val MX = 48f
         private const val TOP_CY = 42f
+        private const val ONLINE = 0xFF34C46B.toInt()
+        private const val OFFLINE = 0xFFE8484C.toInt()
         private const val PILL = 36f
         private const val SHELF_Y = 73f
         private const val SHELF_W = 334f

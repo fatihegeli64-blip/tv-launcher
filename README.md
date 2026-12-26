@@ -20,10 +20,10 @@ Görüntüler projenin kendi çizim koduyla, örnek uygulama ve içeriklerle ür
 - **Arama:** Uygulama ve içerik adlarında, Türkçe harfleri ayırt etmeden arar. Sonuç vermeyecek harfler sönük görünür.
 - **Uygulama açılışı:** Kutu büyüyüp ekranı kaplar, uygulamadan dönünce yerine kapanır.
 - **Bekleme ekranı:** 3 dakika dokunulmazsa büyük saat gelir. Dakikada bir yer değiştirir, arka planın rengi de değişir.
-- **Girişler:** Canlı TV, AV ve HDMI. Önce TV'nin kendi yayın uygulaması denenir (simgesi gizli olsa da bulunur), açılmazsa görüntü Eftv'nin içinde gösterilir. Canlı yayın o da olmazsa TV'nin kendi arayüzüne geçer. Girişte Tamam'ı basılı tutunca açma yolu seçilir; 20 saniyeden uzun kullanılan yol hatırlanır. Canlı yayında yukarı/aşağı ile kanal değişir, rakamla kanala gidilir. TV girişleri Android'e bildirmiyorsa satır hiç görünmez.
+- **Girişler:** Canlı TV, AV ve HDMI. **Ayarlar > Canlı TV ve HDMI** sayfasından açılır; istersen oradan ana ekrana da eklenir. Önce TV'nin kendi yayın uygulaması denenir (simgesi gizli olsa da bulunur), açılmazsa görüntü Eftv'nin içinde gösterilir. Canlı yayın o da olmazsa TV'nin kendi arayüzüne geçer. Girişte Tamam'ı basılı tutunca açma yolu seçilir; 20 saniyeden uzun kullanılan yol hatırlanır. Canlı yayında yukarı/aşağı ile kanal değişir, rakamla kanala gidilir. TV girişleri Android'e bildirmiyorsa satır hiç görünmez.
 - **Tüm uygulamalar:** TV ve telefon uygulamaları tek ızgarada.
 - **Uygulama menüsü:** Tamam tuşunu basılı tut. Taşı, ana ekrana ekle veya kaldır, gizle, uygulamayı kaldır.
-- **Ayarlar:** Dört tema (Derin, Kor, Yosun, Gece), bellek temizleme, "Senin için" satırını, bekleme ekranını ve animasyonları kapatma.
+- **Ayarlar:** Dört tema (Derin, Kor, Yosun, Gece), bellek temizleme, "Senin için" ve giriş satırlarını, bekleme ekranını ve animasyonları kapatma.
 - **Çökme koruması:** Bir dakika içinde ikinci çökmede önbellek silinir, üçüncüde Ana Ekran tuşu TV'nin kendi arayüzüne bırakılır.
 - Türkçe ve İngilizce.
 
@@ -72,7 +72,7 @@ Paket adı uygulamanın eski adından kalma; değişseydi yeni sürüm eskisinin
 
 ### HDMI ya da canlı TV açılmıyorsa
 
-**Ayarlar > Giriş bilgileri** sayfası son açma denemelerini, TV'nin bildirdiği girişleri ve bunları açabilen ekranları gösterir. Sorun bildirirken bu sayfanın fotoğrafı yeter.
+**Ayarlar > Canlı TV ve HDMI > Giriş bilgileri** sayfası son açma denemelerini, TV'nin bildirdiği girişleri ve bunları açabilen ekranları gösterir. Sorun bildirirken bu sayfanın fotoğrafı yeter.
 
 ## Derleme
 

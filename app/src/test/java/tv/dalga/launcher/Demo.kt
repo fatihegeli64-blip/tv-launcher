@@ -93,7 +93,7 @@ class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: 
         view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, w, h)
         view.setTop(listOf(HomeView.TOP_SEARCH to "Ara", HomeView.TOP_NETWORK to "Ağ", HomeView.TOP_SETTINGS to "Ayarlar"))
-        view.setNetwork(R.drawable.ic_wifi, "Wi-Fi bağlı")
+        view.setNetwork(R.drawable.ic_wifi, "Wi-Fi")
         view.setClock("21:42", "26 Aralık Cumartesi")
         view.setInputs(List(inputs) {
             if (it == 0) InputEntry("Canlı TV", R.drawable.ic_tv, "Kanallara geç", listOf("t"), null)

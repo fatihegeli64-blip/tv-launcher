@@ -102,9 +102,12 @@
     <string name="live_with_stock_sub">Girişi oradan seç; dönmek için Ana Ekran\'a bas</string>
     <string name="live_with_own">Eftv\'nin içinde aç</string>
     <string name="live_ways">Açma yolu seç</string>
+    <string name="set_inputs">Canlı TV ve HDMI</string>
+    <string name="set_inputs_sub">Girişleri aç ya da ana ekrana ekle</string>
+    <string name="set_inputs_home">Ana ekranda göster</string>
     <string name="set_report">Giriş bilgileri</string>
     <string name="set_report_sub">HDMI ya da canlı TV açılmıyorsa gerekir</string>
-    <string name="net_wifi">Wi-Fi bağlı</string>
-    <string name="net_cable">Kablo bağlı</string>
+    <string name="net_wifi">Wi-Fi</string>
+    <string name="net_cable">Kablo</string>
     <string name="net_none">Bağlı değil</string>
 </resources>

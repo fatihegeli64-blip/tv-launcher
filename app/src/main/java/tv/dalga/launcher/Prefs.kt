@@ -26,6 +26,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("ambient", true)
         set(v) = sp.edit().putBoolean("ambient", v).apply()
 
+    /** Canlı TV ve HDMI girişleri ana ekranda bir satır olarak dursun mu? */
+    var inputs: Boolean
+        get() = sp.getBoolean("inputs", false)
+        set(v) = sp.edit().putBoolean("inputs", v).apply()
+
     /** Korumanın öne geçtiği son TV açılışı ve o andaki sürüm. */
     var guardedBoot: Int
         get() = sp.getInt("guarded_boot", -1)

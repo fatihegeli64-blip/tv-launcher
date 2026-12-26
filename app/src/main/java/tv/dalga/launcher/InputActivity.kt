@@ -139,9 +139,9 @@ class InputActivity : Activity() {
         if (ms > 0) note.postDelayed(hide, ms)
     }
 
-    private fun fail() {
+    private fun fail(result: Int = RESULT_FAILED) {
         if (isFinishing) return
-        setResult(RESULT_FAILED)
+        setResult(result)
         finish()
     }
 
@@ -185,7 +185,7 @@ class InputActivity : Activity() {
         }
         // Görüntü yokken Tamam, girişi açmanın diğer yollarını gösterir.
         if (!seen && e.keyCode in OK) {
-            if (down && e.repeatCount == 0) fail()
+            if (down && e.repeatCount == 0) fail(RESULT_ASKED)
             return true
         }
         // HDMI'de tuşlar bağlı cihazındır (CEC).
@@ -206,7 +206,11 @@ class InputActivity : Activity() {
     }
 
     companion object {
+        /** Giriş hiç açılmadı. */
         const val RESULT_FAILED = RESULT_FIRST_USER
+
+        /** Görüntü gelmedi, kullanıcı diğer yolları istedi. */
+        const val RESULT_ASKED = RESULT_FIRST_USER + 1
         private const val LABEL = "label"
         private const val IDS = "ids"
         private const val NOTE_MS = 3500L

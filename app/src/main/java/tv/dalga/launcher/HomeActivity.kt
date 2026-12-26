@@ -644,9 +644,15 @@ class HomeActivity : Activity(), HomeView.Host {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         if (request == REQUEST_INPUT) {
+            val i = opening ?: return
+            val byHand = picked != null
             // Görüntü hiç gelmediyse bu yol kalıcı olmasın.
             if (result != RESULT_OK) picked = null
-            if (result == InputActivity.RESULT_FAILED) opening?.let { inputFailed(it) }
+            when (result) {
+                // Yayını TV'nin kendi arayüzü her zaman açabilir; arada bir şey sorulmasın.
+                InputActivity.RESULT_FAILED -> if (i.uri != null || byHand || !openStockHome()) inputFailed(i)
+                InputActivity.RESULT_ASKED -> inputFailed(i, getString(R.string.live_ways))
+            }
             return
         }
         // Üretici launcher'ı yüksek öncelikle kayıtlıysa sistem seçimi kabul eder ama uygulamaz.
@@ -654,12 +660,13 @@ class HomeActivity : Activity(), HomeView.Host {
         view.panel.refresh()
     }
 
-    private fun openStockHome() {
+    private fun openStockHome(): Boolean {
         val home = AppRepository.otherHomes(this).firstOrNull()
         HomeGuardService.allowStockHome()
-        if (home == null || !start(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClassName(home.packageName, home.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
-            view.flash(getString(R.string.msg_no_stock))
-        }
+        val opened = home != null &&
+            start(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClassName(home.packageName, home.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (!opened) view.flash(getString(R.string.msg_no_stock))
+        return opened
     }
 
     private fun settings(action: String, data: Uri? = null) {

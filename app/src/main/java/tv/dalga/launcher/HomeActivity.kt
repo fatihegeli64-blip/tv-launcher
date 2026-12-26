@@ -64,7 +64,8 @@ class HomeActivity : Activity(), HomeView.Host {
         repo = AppRepository(applicationContext, renderer)
         store = ArtStore(this, renderer)
         view = HomeView(this, store, this).apply {
-            palette = prefs.palette
+            wallpaper = prefs.wallpaper
+            palette = prefs.palette.on(prefs.wallpaper)
             motion = prefs.motion
             ambientEnabled = prefs.ambient
         }
@@ -385,6 +386,7 @@ class HomeActivity : Activity(), HomeView.Host {
             val off = getString(R.string.off)
             buildList {
                 add(PanelRow(R.drawable.ic_theme, getString(R.string.set_theme), value = getString(prefs.palette.nameRes)) { openThemes() })
+                add(PanelRow(R.drawable.ic_photo, getString(R.string.set_wallpaper), value = getString(prefs.wallpaper.nameRes)) { openWallpapers() })
                 val home = Device.defaultHome(this@HomeActivity)
                 val name = if (home?.packageName == packageName) getString(R.string.app_name) else home?.loadLabel(packageManager)?.toString()
                 add(PanelRow(R.drawable.ic_home, getString(R.string.set_default),
@@ -451,11 +453,44 @@ class HomeActivity : Activity(), HomeView.Host {
         Palette.all.map { p ->
             PanelRow(0, getString(p.nameRes), value = if (p.id == prefs.palette.id) "•" else null, swatch = p) {
                 prefs.palette = p
-                view.palette = p
+                view.palette = p.on(prefs.wallpaper)
                 view.panel.refresh()
             }
         }
     })
+
+    private fun openWallpapers() {
+        val pictures = Wallpaper.all.map { w ->
+            val p = prefs.palette
+            Picture(if (w === Wallpaper.waves) Wallpaper.tone(p.high, p.wave) else Wallpaper.tone(w.top, w.bottom))
+        }
+        val page = PanelPage(getString(R.string.set_wallpaper), getString(R.string.set_wallpaper_sub), clear = true) {
+            Wallpaper.all.mapIndexed { i, w ->
+                val sub = when {
+                    w === Wallpaper.waves -> getString(R.string.wall_waves_sub)
+                    w.by != null -> getString(R.string.wall_by, w.by)
+                    else -> null
+                }
+                PanelRow(0, getString(w.nameRes), sub, value = if (w === prefs.wallpaper) getString(R.string.wall_chosen) else null, picture = pictures[i]) {
+                    prefs.wallpaper = w
+                    view.wallpaper = w
+                    view.palette = prefs.palette.on(w)
+                    view.panel.refresh()
+                }
+            }
+        }
+        page.index = Wallpaper.all.indexOf(prefs.wallpaper)
+        view.panel.push(page)
+        // Küçük resimler sırayla gelir. Son istenen önce işlendiği için ekrandaki satırlar en sona yazılır.
+        for (i in Wallpaper.all.indices.sortedByDescending { kotlin.math.abs(it - page.index) }) {
+            val w = Wallpaper.all[i]
+            if (w.photo == 0) continue
+            Work.art.execute {
+                val b = Wallpaper.decode(resources, w.photo, 8) ?: return@execute
+                Work.main.post { pictures[i].image = b; view.invalidate() }
+            }
+        }
+    }
 
     private fun openHidden() {
         if (prefs.hidden.isEmpty()) {

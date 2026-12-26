@@ -1,9 +1,13 @@
 package tv.dalga.launcher
 
 import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.text.TextPaint
 import android.text.TextUtils
@@ -32,12 +36,30 @@ class PanelRow(
     val sub: String? = null,
     val value: String? = null,
     val swatch: Palette? = null,
+    val picture: Picture? = null,
     val app: AppEntry? = null,
     val enabled: Boolean = true,
     val action: () -> Unit,
 )
 
-class PanelPage(val title: String, val sub: String?, val app: AppEntry? = null, private val build: () -> List<PanelRow>) {
+/** Satırın başındaki küçük resim: bir arka plan önizlemesi. */
+class Picture(first: Bitmap) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val matrix = Matrix()
+    var image: Bitmap = first
+        set(v) { field = v; paint.shader = null }
+
+    fun draw(c: Canvas, at: RectF, radius: Float) {
+        val s = paint.shader ?: BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { paint.shader = it }
+        matrix.setScale(at.width() / image.width, at.height() / image.height)
+        matrix.postTranslate(at.left, at.top)
+        s.setLocalMatrix(matrix)
+        c.drawRoundRect(at, radius, radius, paint)
+    }
+}
+
+/** [clear] açıkken arkadaki ekran az karartılır; arka plan seçerken gerçek hali görünsün diye. */
+class PanelPage(val title: String, val sub: String?, val app: AppEntry? = null, val clear: Boolean = false, private val build: () -> List<PanelRow>) {
     var rows = build()
         private set
     var index = rows.indexOfFirst { it.enabled }.coerceAtLeast(0)
@@ -54,7 +76,9 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
     private val stack = ArrayList<PanelPage>()
     val open = Spring(0f, 22f)
     private val scroll = Spring(0f, 22f, 0.2f)
+    private val shade = Spring(SHADE, 14f, 0.5f)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val frame = RectF()
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x24FFFFFF }
 
     /** Kapanış animasyonu bitene kadar çizilecek son sayfa. */
@@ -66,6 +90,8 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
     fun push(p: PanelPage) {
         stack.add(p)
         last = p
+        // Panel yeni açılıyorsa karartma onunla birlikte belirir, açıkken sayfa değişirse yumuşakça geçer.
+        if (open.target == 0f) shade.snap(shadeOf(p)) else shade.target = shadeOf(p)
         open.target = 1f
         scroll.snap(targetScroll(p))
     }
@@ -78,6 +104,7 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
         if (p == null) open.target = 0f else {
             p.rebuild()
             last = p
+            shade.target = shadeOf(p)
             scroll.snap(targetScroll(p))
         }
     }
@@ -86,6 +113,8 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
         stack.clear()
         open.target = 0f
     }
+
+    private fun shadeOf(p: PanelPage) = if (p.clear) SHADE / 4 else SHADE
 
     fun refresh() {
         for (i in stack.indices) stack[i].rebuild()
@@ -123,9 +152,9 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
     }
 
     fun step(dt: Float, animate: Boolean): Boolean {
-        if (!animate) { open.snap(open.target); scroll.snap(scroll.target) }
+        if (!animate) { open.snap(open.target); scroll.snap(scroll.target); shade.snap(shade.target) }
         val a = open.step(dt)
-        return scroll.step(dt) or a
+        return scroll.step(dt) or shade.step(dt) or a
     }
 
     fun draw(c: Canvas, u: Float, w: Float, h: Float, pal: Palette, backdrop: Backdrop, at: RectF) {
@@ -133,7 +162,7 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
         val p = page ?: last ?: return
         if (t <= 0.002f) return
         fill.color = 0xFF000000.toInt()
-        fill.alpha = (t * 128).toInt().coerceIn(0, 255)
+        fill.alpha = (t * shade.value).toInt().coerceIn(0, 255)
         c.drawRect(0f, 0f, w, h, fill)
 
         c.save()
@@ -206,6 +235,11 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
                 fill.color = r.swatch.accent
                 c.drawCircle(icx, cy, 5 * u, fill)
             }
+            r.picture != null -> {
+                frame.set(icx - 20 * u, cy - 12 * u, icx + 20 * u, cy + 12 * u)
+                r.picture.draw(c, frame, 5 * u)
+                if (!focused) c.drawRoundRect(frame, 5 * u, 5 * u, line)
+            }
             a != null -> {
                 val s = 28 * u
                 c.save()
@@ -236,7 +270,7 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
         body.textSize = 15 * u
         body.color = ink
         body.alpha = alpha
-        val x = 66 * u
+        val x = (if (r.picture != null) 76 else 66) * u
         if (r.sub == null) text(c, r.title, x, cy + 5.2f * u, end, body) else {
             text(c, r.title, x, cy - 1.5f * u, end, body)
             body.textSize = 11.5f * u
@@ -253,6 +287,7 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
     private companion object {
         /** Panel ekran kenarından ayrık durur. */
         const val INSET = 18f
+        const val SHADE = 128f
         const val RADIUS = 28f
         const val LEFT = 590f
         const val TOP = 104f

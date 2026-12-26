@@ -1,5 +1,6 @@
 package tv.dalga.launcher
 
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Color
@@ -138,7 +139,7 @@ object BackdropPainter {
         return c * c * (3f - 2f * c)
     }
 
-    private fun hash(x: Int, y: Int): Float {
+    fun hash(x: Int, y: Int): Float {
         var h = x * 374761393 + y * 668265263
         h = (h xor (h ushr 13)) * 1274126177
         return ((h ushr 16) and 0xFF) / 255f
@@ -187,12 +188,18 @@ object BackdropPainter {
     private fun lift(c: Int) = ArtRenderer.mix(c, Color.WHITE, 0.45f)
 }
 
-/** Ekrandaki arka plan ve ona doğru geçiş. Son birkaç uygulamanınki bellekte kalır (her biri 324 KB). */
-class Backdrop(private val hardware: Boolean) {
-    private class Entry(val key: String, val bitmap: Bitmap)
+/**
+ * Ekrandaki arka plan ve ona doğru geçiş. Dalgalarda son birkaç uygulamanınki bellekte kalır (her biri 324 KB);
+ * fotoğrafta (3,5 MB) yalnızca ekrandaki.
+ */
+class Backdrop(private val res: Resources, private val hardware: Boolean) {
+    /** [soft] fotoğrafın bulanık hali; dalgalar ve düz renk zaten yumuşak olduğu için onlarda null. */
+    private class Entry(val key: String, val bitmap: Bitmap, val soft: Bitmap?)
 
     private val recent = ArrayList<Entry>()
     private var wanted = ""
+    private var soft: Bitmap? = null
+    var wallpaper = Wallpaper.waves
     var current: Bitmap? = null
         private set
     var previous: Bitmap? = null
@@ -207,11 +214,11 @@ class Backdrop(private val hardware: Boolean) {
     private val glassMatrix = Matrix()
 
     /**
-     * Buzlu cam: arka plan görseli zaten bulanık olduğu için bir yüzeyi onunla doldurmak gerçek blur ile aynı
-     * sonucu verir. [at] görselin ekrandaki yeri, [dx] ve [dy] tuvalin o anki kayması.
+     * Buzlu cam: dalgalar zaten bulanık olduğu için bir yüzeyi onlarla, fotoğrafta da bulanık haliyle doldurmak
+     * gerçek blur ile aynı sonucu verir. [at] görselin ekrandaki yeri, [dx] ve [dy] tuvalin o anki kayması.
      */
     fun glass(at: RectF, dx: Float, dy: Float): Paint? {
-        val b = current ?: return null
+        val b = soft ?: current ?: return null
         if (glassOf !== b) {
             glassOf = b
             glassPaint.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
@@ -224,34 +231,48 @@ class Backdrop(private val hardware: Boolean) {
     }
 
     fun show(p: Palette, a: Artwork?) {
-        val thumb = a?.thumb
-        val key = if (thumb == null) p.id else "${p.id}/${a.artKey}"
+        val wall = wallpaper
+        val thumb = if (wall === Wallpaper.waves) a?.thumb else null
+        val key = when {
+            wall !== Wallpaper.waves -> wall.id
+            thumb == null -> p.id
+            else -> "${p.id}/${a!!.artKey}"
+        }
         if (key == wanted) return
         wanted = key
         val hit = recent.firstOrNull { it.key == key }
         if (hit != null) {
             recent.remove(hit)
             recent.add(hit)
-            swap(hit.bitmap)
+            swap(hit)
             return
         }
         val seed = a?.artKey?.hashCode() ?: 0x2A51
         Work.art.execute {
-            val soft = BackdropPainter.paint(p, thumb, seed)
-            val b = if (hardware) soft.copy(Bitmap.Config.HARDWARE, false) ?: soft else soft
+            val photo = if (wall.photo != 0) Wallpaper.decode(res, wall.photo) else null
+            val raw = photo ?: if (wall === Wallpaper.waves || wall.photo != 0) BackdropPainter.paint(p, thumb, seed) else Wallpaper.flat(wall)
+            val blurred = photo?.let(Wallpaper::blur)
+            val b = if (hardware) raw.copy(Bitmap.Config.HARDWARE, false) ?: raw else raw
             // Kopyalandıktan sonra ana bellekteki hali çöp toplayıcı beklenmeden bırakılır.
-            if (b !== soft) soft.recycle()
+            if (b !== raw) raw.recycle()
+            val e = Entry(key, b, blurred)
             Work.main.post {
-                recent.add(Entry(key, b))
-                if (recent.size > 4) recent.removeAt(0)
-                if (key == wanted) swap(b)
+                if (wall === Wallpaper.waves) {
+                    recent.add(e)
+                    if (recent.size > 4) recent.removeAt(0)
+                }
+                if (key == wanted) {
+                    if (wall !== Wallpaper.waves) recent.clear()
+                    swap(e)
+                }
             }
         }
     }
 
-    private fun swap(b: Bitmap) {
+    private fun swap(e: Entry) {
         previous = current
-        current = b
+        current = e.bitmap
+        soft = e.soft
         mix.snap(0f)
         mix.target = 1f
         onReady()

@@ -22,6 +22,10 @@ class Palette(
     val muted: Int,
     val panel: Int,
 ) {
+    /** Fotoğrafın üstünde soluk yazılar okunsun diye bir ton açılır. */
+    fun on(w: Wallpaper) = if (w.photo == 0) this else
+        Palette(id, nameRes, high, low, wave, focus, onFocus, accent, text, ArtRenderer.mix(muted, text, 0.6f), panel)
+
     companion object {
         val all = listOf(
             Palette(

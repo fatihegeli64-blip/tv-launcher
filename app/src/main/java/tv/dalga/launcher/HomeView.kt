@@ -67,6 +67,10 @@ open class HomeView(
             showBackdrop(true)
             invalidate()
         }
+    /** [palette] atanınca ekrana gelir; ikisi birlikte değişebilsin diye burada çizim istenmez. */
+    var wallpaper: Wallpaper
+        get() = backdrop.wallpaper
+        set(v) { backdrop.wallpaper = v }
     var motion = true
 
     private val display: Typeface = resources.getFont(R.font.display)
@@ -80,7 +84,7 @@ open class HomeView(
     private val image = Paint(Paint.FILTER_BITMAP_FLAG)
     private val glowPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val icons = Icons(resources)
-    private val backdrop = Backdrop(hardware).apply { onReady = { invalidate() } }
+    private val backdrop = Backdrop(resources, hardware).apply { onReady = { invalidate() } }
     val panel = Panel(icons, art, TextPaint(titlePaint), TextPaint(boldPaint))
     val search = SearchPane(
         icons, TextPaint(titlePaint), TextPaint(boldPaint),

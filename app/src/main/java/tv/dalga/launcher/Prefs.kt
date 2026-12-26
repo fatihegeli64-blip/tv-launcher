@@ -10,6 +10,10 @@ class Prefs(ctx: Context) {
         get() = Palette.byId(sp.getString("theme", null))
         set(v) = sp.edit().putString("theme", v.id).apply()
 
+    var wallpaper: Wallpaper
+        get() = Wallpaper.byId(sp.getString("wallpaper", null))
+        set(v) = sp.edit().putString("wallpaper", v.id).apply()
+
     var motion: Boolean
         get() = sp.getBoolean("motion", true)
         set(v) = sp.edit().putBoolean("motion", v).apply()

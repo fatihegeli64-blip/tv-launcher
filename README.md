@@ -25,6 +25,7 @@ Görüntüler projenin kendi çizim koduyla, örnek uygulama ve içeriklerle ür
 - **Kumanda:** Eftv yalnızca yön tuşları, Tamam, Geri, Menü ve Ara'yı kullanır. TV, HDMI, kaynak, kanal, ses ve üreticiye özel tuşlar her durumda TV'ye kalır.
 - **Tüm uygulamalar:** TV ve telefon uygulamaları tek ızgarada.
 - **Uygulama menüsü:** Tamam tuşunu basılı tut. Taşı, ana ekrana ekle veya kaldır, gizle, uygulamayı kaldır.
+- **Arka plan:** Ayarlar, Arka plan. Seçili uygulamanın rengini alan dalgalar (varsayılan), on fotoğraf (Samanyolu, dağ, sahil, tepeler, uzaydan Dünya...) ya da altı düz renk.
 - **Ayarlar:** Dört tema (Derin, Kor, Yosun, Gece), varsayılan ana ekran seçimi, bellek temizleme, "Senin için" satırını, bekleme ekranını ve animasyonları kapatma.
 - **Çökme koruması:** Bir dakika içinde ikinci çökmede önbellek silinir, üçüncüde sonraki açılış uygulamalardan gelen içerikler olmadan yapılır. Varsayılan ana ekran tercihine dokunulmaz.
 - Türkçe ve İngilizce.
@@ -107,3 +108,18 @@ Her gönderimde GitHub Actions testleri çalıştırır; APK ve ekran görüntü
 ## Lisanslar
 
 Yazı tipleri [Bricolage Grotesque](licenses/BricolageGrotesque-OFL.txt) ve [Instrument Sans](licenses/InstrumentSans-OFL.txt), SIL Open Font License 1.1 ile dağıtılır.
+
+Arka plan fotoğrafları [ubuntu-mate-artwork](https://github.com/ubuntu-mate/ubuntu-mate-artwork) paketinden, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ile. 1280x720'ye küçültüldü ve yazıların okunması için koyulaştırıldı; değiştirilmiş halleri de aynı lisansla dağıtılır.
+
+| Dosya (`res/drawable-nodpi`) | Fotoğraf |
+| --- | --- |
+| `photo_milkyway` | Kristopher Roller, 2016 |
+| `photo_ridge` | Štefan Štefančík, 2016 |
+| `photo_beach` | Nattu Adnan, 2017 |
+| `photo_valley` | Tommy Lisbin, 2017 |
+| `photo_highland` | Andrew Ridley, 2015 |
+| `photo_mist` | Matteo Botto, 2015 |
+| `photo_tree` | Johann Siemens, 2014 |
+| `photo_earth` | NASA, 2015 |
+| `photo_rain` | Gabriele Diwald, 2017 |
+| `photo_bokeh` | Sebastian Muller, 2013 |

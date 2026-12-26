@@ -80,4 +80,26 @@
     <string name="net_wifi">Wi-Fi</string>
     <string name="net_cable">Kablo</string>
     <string name="net_none">Bağlı değil</string>
+    <string name="set_wallpaper">Arka plan</string>
+    <string name="set_wallpaper_sub">Fotoğraflar CC BY-SA 4.0, koyulaştırıldı</string>
+    <string name="wall_waves">Dalgalar</string>
+    <string name="wall_waves_sub">Seçili uygulamanın rengini alır</string>
+    <string name="wall_by">Fotoğraf: %s</string>
+    <string name="wall_milkyway">Samanyolu</string>
+    <string name="wall_ridge">Dağda gece</string>
+    <string name="wall_beach">Sahil</string>
+    <string name="wall_valley">Vadi</string>
+    <string name="wall_highland">Yeşil tepeler</string>
+    <string name="wall_mist">Sisli dağ</string>
+    <string name="wall_tree">Yalnız ağaç</string>
+    <string name="wall_earth">Uzaydan Dünya</string>
+    <string name="wall_rain">Yağmurlu cam</string>
+    <string name="wall_bokeh">Şehir ışıkları</string>
+    <string name="wall_navy">Lacivert</string>
+    <string name="wall_teal">Petrol</string>
+    <string name="wall_plum">Mor</string>
+    <string name="wall_wine">Bordo</string>
+    <string name="wall_coal">Kömür</string>
+    <string name="wall_black">Siyah</string>
+    <string name="wall_chosen">Seçili</string>
 </resources>

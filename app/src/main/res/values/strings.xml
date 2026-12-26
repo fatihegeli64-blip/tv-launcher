@@ -80,4 +80,26 @@
     <string name="net_wifi">Wi-Fi</string>
     <string name="net_cable">Cable</string>
     <string name="net_none">Not connected</string>
+    <string name="set_wallpaper">Background</string>
+    <string name="set_wallpaper_sub">Photos CC BY-SA 4.0, darkened</string>
+    <string name="wall_waves">Waves</string>
+    <string name="wall_waves_sub">Takes the colour of the selected app</string>
+    <string name="wall_by">Photo: %s</string>
+    <string name="wall_milkyway">Milky Way</string>
+    <string name="wall_ridge">Mountain night</string>
+    <string name="wall_beach">Beach</string>
+    <string name="wall_valley">Valley</string>
+    <string name="wall_highland">Green hills</string>
+    <string name="wall_mist">Misty mountain</string>
+    <string name="wall_tree">Lone tree</string>
+    <string name="wall_earth">Earth from space</string>
+    <string name="wall_rain">Rainy window</string>
+    <string name="wall_bokeh">City lights</string>
+    <string name="wall_navy">Navy</string>
+    <string name="wall_teal">Teal</string>
+    <string name="wall_plum">Plum</string>
+    <string name="wall_wine">Burgundy</string>
+    <string name="wall_coal">Charcoal</string>
+    <string name="wall_black">Black</string>
+    <string name="wall_chosen">Selected</string>
 </resources>

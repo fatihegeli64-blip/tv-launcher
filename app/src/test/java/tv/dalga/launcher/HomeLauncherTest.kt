@@ -204,6 +204,35 @@ class HomeLauncherTest {
         assertEquals(setOf("a.two"), Prefs(ctx).hidden)
     }
 
+    @Test fun `arka plan ayarlardan secilir ve yeniden acilinca durur`() {
+        app("a.one")
+        val c = start()
+        val view = view(c)
+        fun open(title: Int) = view.panel.page!!.rows.first { it.title == ctx.getString(title) }.action()
+        press(view, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_CENTER)
+        open(R.string.set_wallpaper); idle()
+        assertEquals(Wallpaper.all.size, view.panel.page!!.rows.size)
+        assertEquals(0, view.panel.page!!.index)
+        // Küçük resimler geldi, tam boy fotoğraf yüklenmedi.
+        assertEquals(160, view.panel.page!!.rows[1].picture!!.image.width)
+        snap(view, "e4-secim")
+        press(view, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals("ridge", Prefs(ctx).wallpaper.id)
+        assertEquals("Seçili", view.panel.page!!.rows[2].value)
+        snap(view, "e5-secildi")
+        c.pause().stop().destroy()
+        val again = view(start())
+        assertEquals("ridge", again.wallpaper.id)
+        assertEquals("deep", again.palette.id)
+    }
+
+    private fun snap(v: HomeView, name: String) {
+        val b = android.graphics.Bitmap.createBitmap(1920, 1080, android.graphics.Bitmap.Config.ARGB_8888)
+        repeat(60) { Thread.sleep(16); v.draw(android.graphics.Canvas(b)) }
+        File("build/shots").mkdirs()
+        File("build/shots/$name.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     private fun app(pkg: String) = install(
         ComponentName(pkg, "$pkg.Main"),
         IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER); addCategory(Intent.CATEGORY_DEFAULT) },

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Eftv</string>
+
+    <string name="top_search">Ara</string>
+    <string name="top_settings">Ayarlar</string>
+
+    <string name="all_apps">Tüm uygulamalar</string>
+    <string name="add_app">Uygulama ekle</string>
+    <string name="add_app_sub">Ana ekrana koymak istediğin uygulamayı seç</string>
+    <string name="hold_for_options">Seçenekler için Tamam tuşunu basılı tut</string>
+    <string name="last_opened">Son açılış: %s</string>
+    <string name="just_now">az önce</string>
+    <string name="opening">Açılıyor…</string>
+    <string name="moving">Sol ve sağ ile taşı, Tamam ile bırak</string>
+
+    <string name="menu_open">Aç</string>
+    <string name="menu_pin">Ana ekrana ekle</string>
+    <string name="menu_unpin">Ana ekrandan kaldır</string>
+    <string name="menu_move">Yerini değiştir</string>
+    <string name="menu_hide">Gizle</string>
+    <string name="menu_hide_sub">Ayarlar, Gizli uygulamalar bölümünden geri gelir</string>
+    <string name="menu_info">Uygulama bilgisi</string>
+    <string name="menu_uninstall">Uygulamayı kaldır</string>
+
+    <string name="set_theme">Tema</string>
+    <string name="set_tv">TV ayarları</string>
+    <string name="set_tv_sub">Görüntü, ses, hesaplar</string>
+    <string name="set_network">Ağ ayarları</string>
+    <string name="set_clean">Belleği temizle</string>
+    <string name="set_clean_sub">Boşta: %1$d MB, toplam: %2$d MB</string>
+    <string name="set_clean_launch">Uygulama açarken temizle</string>
+    <string name="set_clean_launch_sub">Açılan uygulamaya daha çok bellek kalır</string>
+    <string name="set_motion">Animasyonlar</string>
+    <string name="set_motion_sub">Kapatırsan geçişler anında olur</string>
+    <string name="set_hidden">Gizli uygulamalar</string>
+    <string name="set_hidden_none">Gizli uygulama yok</string>
+    <string name="set_hidden_sub">Geri getirmek için seç</string>
+    <string name="set_default">Varsayılan ana ekran</string>
+    <string name="set_default_now">Şu an: %s</string>
+    <string name="set_default_ignored">Seçildi ama TV uygulamıyor: %s</string>
+    <string name="set_default_none">Henüz seçilmedi</string>
+    <string name="set_stock">TV\'nin kendi arayüzünü aç</string>
+    <string name="set_about">Sürüm %s</string>
+    <string name="on">Açık</string>
+    <string name="off">Kapalı</string>
+
+    <string name="theme_deep">Derin</string>
+    <string name="theme_ember">Kor</string>
+    <string name="theme_moss">Yosun</string>
+    <string name="theme_night">Gece</string>
+
+    <string name="msg_cleaned">%d MB bellek boşaltıldı</string>
+    <string name="msg_clean_none">Bellek zaten temiz</string>
+    <string name="msg_cannot_open">%s açılamadı</string>
+    <string name="msg_no_home_setting">Bu TV\'nin ana ekran seçimi menüsü yok. Ana Ekran tuşuna basınca sorulursa oradan seç</string>
+    <string name="msg_home_ignored">TV bu seçimi uygulamadı, Ana Ekran tuşu kendi arayüzünü açmaya devam ediyor</string>
+    <string name="msg_no_settings">Bu ayar ekranı TV\'de bulunamadı</string>
+    <string name="msg_no_stock">TV\'nin kendi arayüzü bulunamadı</string>
+    <string name="msg_dock_empty">Eklenecek başka uygulama yok</string>
+
+    <string name="for_you">Senin için</string>
+    <string name="minutes_left">%d dk kaldı</string>
+    <string name="set_foryou">Senin için satırı</string>
+    <string name="set_foryou_sub">Yarım kalanlar ve uygulama önerileri</string>
+    <string name="set_foryou_empty">Uygulamalar henüz öneri vermedi</string>
+    <string name="set_ambient">Bekleme ekranı</string>
+    <string name="set_ambient_sub">3 dakika dokunulmazsa büyük saat</string>
+    <string name="msg_no_permission">İzin verilmediği için öneriler gösterilemiyor</string>
+    <string name="search_hint">Uygulama ya da içerik ara</string>
+    <string name="search_recent">Son açılanlar</string>
+    <string name="search_results">Sonuçlar</string>
+    <string name="search_none">Sonuç yok</string>
+    <string name="search_none_sub">Daha az harfle dene ya da son harfi sil</string>
+    <string name="search_system">TV\'nin aramasında ara</string>
+    <string name="key_space">Boşluk</string>
+    <string name="key_delete">Sil</string>
+    <string name="key_clear">Temizle</string>
+    <string name="msg_safe_start">Eftv üst üste kapandı; içerik satırları bu açılışta kapalı</string>
+    <string name="net_wifi">Wi-Fi</string>
+    <string name="net_cable">Kablo</string>
+    <string name="net_none">Bağlı değil</string>
+</resources>

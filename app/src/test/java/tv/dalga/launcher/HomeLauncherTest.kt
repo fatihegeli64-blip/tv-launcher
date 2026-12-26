@@ -115,6 +115,16 @@ class HomeLauncherTest {
         assertEquals("tv.settings.DefaultApps", Device.homeSettings(ctx)?.component?.className)
     }
 
+    @Test fun `TV'nin dil listesinde Ingilizce ikinci siradaysa bile arayuz Turkce kalir`() {
+        fun title(vararg tags: String) = ctx.createConfigurationContext(android.content.res.Configuration(ctx.resources.configuration).apply {
+            setLocales(android.os.LocaleList.forLanguageTags(tags.joinToString(",")))
+        }).getString(R.string.set_default)
+        assertEquals("Varsayılan ana ekran", title("tr-TR"))
+        assertEquals("Varsayılan ana ekran", title("tr-TR", "en-US"))
+        assertEquals("Default home app", title("en-US", "tr-TR"))
+        assertEquals("Default home app", title("de-DE"))
+    }
+
     @Test fun `ana ekran tusu acik olan Eftv'yi basa dondurur`() {
         app("a.one"); app("a.two")
         val c = start()

@@ -12,7 +12,7 @@ Buradaki adımlar **TV'de elle** yapılır. Hiçbiri henüz gerçek ONVO üzerin
 
 | # | Yapılacak | Beklenen | Sonuç |
 |---|---|---|---|
-| 1.1 | `eftv-1.5.apk`'yı 1.4'ün üstüne kur | "Uygulama yüklendi"; imza ya da sürüm hatası çıkmaz | |
+| 1.1 | `eftv-1.5.1.apk`'yı 1.4'ün üstüne kur | "Uygulama yüklendi"; imza ya da sürüm hatası çıkmaz | |
 | 1.2 | Eftv'yi uygulama listesinden aç | Ana ekran gelir; favoriler, sıra, gizliler ve tema eskisi gibidir | |
 | 1.3 | Android **Ayarlar > Erişilebilirlik**'e bak | Eftv listede yoktur; başka servis açıksa hâlâ açıktır | |
 | 1.4 | Eftv ana ekranına ve Ayarlar'a bak | Canlı TV ve HDMI satırı, "Ana ekran koruması" ve "Ana Ekran tuşu" yoktur | |

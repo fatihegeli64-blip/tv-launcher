@@ -78,17 +78,29 @@ class HomeLauncherTest {
     @Test fun `ayarlar varsayilani gosterir ve secimi Android'in ekranina birakir`() {
         install(stock, homeFilter)
         choose(stock)
+        val screen = ComponentName("tv.settings", "tv.settings.Home")
+        install(screen, IntentFilter(android.provider.Settings.ACTION_HOME_SETTINGS).apply { addCategory(Intent.CATEGORY_DEFAULT) })
         val c = start()
         val view = view(c)
         press(view, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_CENTER)
         val row = view.panel.page!!.rows.first { it.title == ctx.getString(R.string.set_default) }
-        assertEquals(pm.getActivityInfo(stock, 0).loadLabel(pm).toString(), row.value)
+        assertEquals(ctx.getString(R.string.set_default_now, pm.getActivityInfo(stock, 0).loadLabel(pm)), row.sub)
         while (shadowOf(c.get()).nextStartedActivity != null) Unit
         row.action()
         val asked = shadowOf(c.get()).nextStartedActivity
-        assertTrue("$asked", asked.action in setOf("android.app.role.action.REQUEST_ROLE", android.provider.Settings.ACTION_HOME_SETTINGS))
+        assertTrue("$asked", asked.action == "android.app.role.action.REQUEST_ROLE" || asked.component == screen)
         // Kullanıcı onaylamadan hiçbir şey değişmez.
         assertEquals("tv.stock", Device.defaultHome(ctx)?.packageName)
+    }
+
+    @Test fun `hicbir sey gostermeyen bos ayar ekrani secim sayfasi sayilmaz`() {
+        fun screen(cls: String, action: String) =
+            install(ComponentName("tv.settings", cls), IntentFilter(action).apply { addCategory(Intent.CATEGORY_DEFAULT) })
+        assertNull(Device.homeSettings(ctx))
+        screen("tv.settings.EmptyStubActivity", android.provider.Settings.ACTION_HOME_SETTINGS)
+        assertNull(Device.homeSettings(ctx))
+        screen("tv.settings.DefaultApps", android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+        assertEquals("tv.settings.DefaultApps", Device.homeSettings(ctx)?.component?.className)
     }
 
     @Test fun `ana ekran tusu acik olan Eftv'yi basa dondurur`() {
@@ -100,6 +112,15 @@ class HomeLauncherTest {
         c.pause().newIntent(main(Intent.CATEGORY_HOME)).resume(); idle()
         assertFalse(view.panel.isOpen)
         assertEquals(HomeView.Section.DOCK, view.section)
+    }
+
+    @Test fun `simgeden ve Ana Ekran tusundan acilinca bellekte tek kopya kalir`() {
+        val icon = Robolectric.buildActivity(HomeActivity::class.java, main(Intent.CATEGORY_LEANBACK_LAUNCHER)).setup()
+        val home = start()
+        assertTrue(icon.get().isFinishing)
+        icon.pause().stop().destroy()
+        assertFalse(home.get().isFinishing)
+        assertTrue(start().get().let { !it.isFinishing } && home.get().isFinishing)
     }
 
     @Test fun `uygulama acilir, geri donunce ekran ve odak yerindedir`() {

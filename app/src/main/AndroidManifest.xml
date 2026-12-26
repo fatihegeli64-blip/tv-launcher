@@ -30,6 +30,13 @@
         <intent>
             <action android:name="android.intent.action.ASSIST" />
         </intent>
+        <!-- Sistemin varsayılan ana ekran seçme sayfası. -->
+        <intent>
+            <action android:name="android.settings.HOME_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.MANAGE_DEFAULT_APPS_SETTINGS" />
+        </intent>
         <!-- Uygulamaların içerik önerilerini yazdığı ortak liste. -->
         <provider android:authorities="android.media.tv" />
     </queries>

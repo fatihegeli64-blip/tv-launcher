@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.provider.Settings
 
 class MemoryInfo(val freeMb: Int, val totalMb: Int)
 
@@ -34,6 +35,17 @@ object Device {
     }
 
     fun isDefaultHome(ctx: Context): Boolean = defaultHome(ctx)?.packageName == ctx.packageName
+
+    /**
+     * Sistemin ana ekran seçme sayfası, yoksa null. Android TV'nin ayarları bu istekleri hiçbir şey göstermeden kapanan
+     * boş bir ekrana (EmptyStubActivity) bağlar; onlar sayılmaz, yoksa tuşa basınca hiçbir şey olmaz.
+     */
+    fun homeSettings(ctx: Context): Intent? =
+        listOf(Settings.ACTION_HOME_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).firstNotNullOfOrNull { action ->
+            ctx.packageManager.queryIntentActivities(Intent(action), PackageManager.MATCH_DEFAULT_ONLY)
+                .firstOrNull { !it.activityInfo.name.contains("Stub") }
+                ?.let { Intent(action).setClassName(it.activityInfo.packageName, it.activityInfo.name) }
+        }
 
     /** Eftv, Android'in ana ekran adayları arasında mı? */
     fun canBeHome(ctx: Context): Boolean =

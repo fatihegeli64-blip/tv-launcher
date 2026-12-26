@@ -24,6 +24,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityManager
 import java.util.Date
 import java.util.Locale
+import java.lang.ref.WeakReference
 
 class HomeActivity : Activity(), HomeView.Host {
     private lateinit var prefs: Prefs
@@ -55,6 +56,9 @@ class HomeActivity : Activity(), HomeView.Host {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        // Android, simgeden ve Ana Ekran tuşundan açılışı ayrı görevlere koyar; ikinci kopya bellekte kalmasın.
+        live?.get()?.finishAndRemoveTask()
+        live = WeakReference(this)
         prefs = Prefs(this)
         val renderer = ArtRenderer(this, resources.getFont(R.font.body_bold))
         repo = AppRepository(applicationContext, renderer)
@@ -94,6 +98,7 @@ class HomeActivity : Activity(), HomeView.Host {
 
     override fun onDestroy() {
         launcherApps.unregisterCallback(packages)
+        if (live?.get() === this) live = null
         super.onDestroy()
     }
 
@@ -380,6 +385,10 @@ class HomeActivity : Activity(), HomeView.Host {
             val off = getString(R.string.off)
             buildList {
                 add(PanelRow(R.drawable.ic_theme, getString(R.string.set_theme), value = getString(prefs.palette.nameRes)) { openThemes() })
+                val home = Device.defaultHome(this@HomeActivity)
+                val name = if (home?.packageName == packageName) getString(R.string.app_name) else home?.loadLabel(packageManager)?.toString()
+                add(PanelRow(R.drawable.ic_home, getString(R.string.set_default),
+                    if (name == null) getString(R.string.set_default_none) else getString(R.string.set_default_now, name)) { chooseHome() })
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv), getString(R.string.set_tv_sub)) { settings(Settings.ACTION_SETTINGS) })
                 add(PanelRow(R.drawable.ic_wifi, getString(R.string.set_network)) { openNetwork() })
                 add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean), getString(R.string.set_clean_sub, mem.freeMb, mem.totalMb)) { clean() })
@@ -402,9 +411,6 @@ class HomeActivity : Activity(), HomeView.Host {
                     view.panel.refresh()
                 })
                 add(PanelRow(R.drawable.ic_hide, getString(R.string.set_hidden), value = prefs.hidden.size.toString()) { openHidden() })
-                val home = Device.defaultHome(this@HomeActivity)
-                val name = if (home?.packageName == packageName) getString(R.string.app_name) else home?.loadLabel(packageManager)?.toString()
-                add(PanelRow(R.drawable.ic_home, getString(R.string.set_default), getString(R.string.set_default_sub), name ?: getString(R.string.set_default_none)) { chooseHome() })
                 add(PanelRow(R.drawable.ic_back, getString(R.string.set_stock)) { openStockHome() })
                 add(PanelRow(R.drawable.ic_info, getString(R.string.set_about, BuildConfig.VERSION_NAME), enabled = false) {})
             }
@@ -501,8 +507,8 @@ class HomeActivity : Activity(), HomeView.Host {
     private var askedAt = 0L
 
     private fun openHomeSettings() {
-        val found = start(Intent(Settings.ACTION_HOME_SETTINGS)) || start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-        if (!found) view.flash(getString(R.string.msg_no_home_setting))
+        val screen = Device.homeSettings(this)
+        if (screen == null || !start(screen)) view.flash(getString(R.string.msg_no_home_setting))
     }
 
     @Deprecated("Deprecated in Java")
@@ -535,5 +541,6 @@ class HomeActivity : Activity(), HomeView.Host {
 
     private companion object {
         const val REQUEST_HOME = 1
+        var live: WeakReference<HomeActivity>? = null
     }
 }

@@ -269,7 +269,7 @@ open class HomeView(
         toastText = message
         toast.target = 1f
         removeCallbacks(hideToast)
-        postDelayed(hideToast, 2800)
+        postDelayed(hideToast, maxOf(2800L, message.length * 65L))
         invalidate()
     }
 

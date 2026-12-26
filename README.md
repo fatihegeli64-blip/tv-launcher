@@ -1,6 +1,8 @@
 # Eftv
 
-1 GB RAM'li Android TV'ler (Onvo / Whale OS gibi) için ana ekran uygulaması. TV'nin ağır arayüzünün yerine geçer.
+1 GB RAM'li Android TV'ler (ONVO / WhaleOS gibi) için ana ekran uygulaması: uygulamaları gösterir, sıralar ve açar.
+
+HDMI, canlı TV, uydu, kanallar ve görüntü ayarları TV'nin kendi yazılımında kalır; Eftv bunlara karışmaz.
 
 ![Ana ekran](docs/ana-ekran.webp)
 
@@ -20,11 +22,11 @@ Görüntüler projenin kendi çizim koduyla, örnek uygulama ve içeriklerle ür
 - **Arama:** Uygulama ve içerik adlarında, Türkçe harfleri ayırt etmeden arar. Sonuç vermeyecek harfler sönük görünür.
 - **Uygulama açılışı:** Kutu büyüyüp ekranı kaplar, uygulamadan dönünce yerine kapanır.
 - **Bekleme ekranı:** 3 dakika dokunulmazsa büyük saat gelir. Dakikada bir yer değiştirir, arka planın rengi de değişir.
-- **Girişler:** Canlı TV, AV ve HDMI. **Ayarlar > Canlı TV ve HDMI** sayfasından açılır; istersen oradan ana ekrana da eklenir. Önce TV'nin kendi yayın uygulaması denenir (simgesi gizli olsa da bulunur), açılmazsa görüntü Eftv'nin içinde gösterilir. Canlı yayın o da olmazsa TV'nin kendi arayüzüne geçer. Girişte Tamam'ı basılı tutunca açma yolu seçilir; 20 saniyeden uzun kullanılan yol hatırlanır. Canlı yayında yukarı/aşağı ile kanal değişir, rakamla kanala gidilir. TV girişleri Android'e bildirmiyorsa satır hiç görünmez.
+- **Kumanda:** Eftv yalnızca yön tuşları, Tamam, Geri, Menü ve Ara'yı kullanır. TV, HDMI, kaynak, kanal, ses ve üreticiye özel tuşlar her durumda TV'ye kalır.
 - **Tüm uygulamalar:** TV ve telefon uygulamaları tek ızgarada.
 - **Uygulama menüsü:** Tamam tuşunu basılı tut. Taşı, ana ekrana ekle veya kaldır, gizle, uygulamayı kaldır.
-- **Ayarlar:** Dört tema (Derin, Kor, Yosun, Gece), bellek temizleme, "Senin için" ve giriş satırlarını, bekleme ekranını ve animasyonları kapatma.
-- **Çökme koruması:** Bir dakika içinde ikinci çökmede önbellek silinir, üçüncüde Ana Ekran tuşu TV'nin kendi arayüzüne bırakılır.
+- **Ayarlar:** Dört tema (Derin, Kor, Yosun, Gece), varsayılan ana ekran seçimi, bellek temizleme, "Senin için" satırını, bekleme ekranını ve animasyonları kapatma.
+- **Çökme koruması:** Bir dakika içinde ikinci çökmede önbellek silinir, üçüncüde sonraki açılış uygulamalardan gelen içerikler olmadan yapılır. Varsayılan ana ekran tercihine dokunulmaz.
 - Türkçe ve İngilizce.
 
 ## Kurulum
@@ -44,35 +46,35 @@ Bilgisayarda [adb](https://developer.android.com/tools/releases/platform-tools) 
 
 Yeni sürüme geçerken de aynı komutu çalıştır; ayarlar ve ana ekran sırası korunur.
 
-Betik uygulamayı kurar, "Senin için" satırının iznini verir, önceden makine koduna derler ve varsayılan ana ekran yapar. TV kendi arayüzünde ısrar ederse **Ana ekran koruması**nı da açar.
+Betik uygulamayı kurar, içerik listesinin iznini verir ve uygulamayı önceden makine koduna derler. Varsayılan ana ekranı yalnızca sorup onayını alınca değiştirir.
 
-### Ana ekran koruması
+### Varsayılan ana ekran
 
-Bazı TV'lerin kendi launcher'ı yüksek öncelikle kayıtlıdır: sistem Eftv'yi varsayılan yapmayı kabul eder ama Ana Ekran tuşu yine eski arayüzü açar. Koruma, o arayüz açıldığı anda Eftv'yi öne getiren küçük bir erişilebilirlik servisidir. Yalnızca TV'nin ana ekranının açılıp açılmadığına bakar, ekran içeriğini okumaz.
+**Eftv > Ayarlar > Varsayılan ana ekran** satırı şu an hangi uygulamanın seçili olduğunu gösterir ve Android'in kendi seçim ekranını açar. Seçimi sen yaparsın; Eftv kendini zorla öne getirmez ve erişilebilirlik servisi kullanmaz.
 
-Elle açmak için: Eftv'de **Ayarlar > Ana ekran koruması**, sonra **Eftv ana ekran koruması**.
+Bazı TV yazılımları bu seçimi kısıtlar: ayar ekranı bulunmayabilir ya da Ana Ekran tuşu seçime rağmen üreticinin arayüzünü açabilir. Eftv bunu aşmaya çalışmaz. Kendi TV'nde nasıl davrandığını [test planıyla](docs/onvo-test-plani.md) kontrol edebilirsin.
 
 ### İzinler
 
 | İzin | Neden |
 |---|---|
-| Uygulama listesi (`QUERY_ALL_PACKAGES`) | Uygulamaları göstermek ve TV'nin simgesi olmayan canlı yayın uygulamasını bulmak |
-| TV içerik listesi (`READ_TV_LISTINGS`) | Üst bölüm, "Senin için" satırı ve canlı yayının kanal listesi |
+| TV içerik listesi (`READ_TV_LISTINGS`) | Üst bölümdeki kartlar ve "Senin için" satırı: uygulamaların paylaştığı içerikler. Kanal okumak için kullanılmaz. Vermezsen ikisi de görünmez |
 | İnternet | İçerik afişlerini indirmek. Eftv başka hiçbir yere bağlanmaz ve veri göndermez |
+| Ağ durumu | Üst çubuktaki yeşil ya da kırmızı nokta |
+| Arka plan süreçlerini kapatma | Ayarlar'daki "Belleği temizle" |
+| Uygulama kaldırma isteği | Uygulama menüsündeki kaldırma; onayı Android sorar |
+
+Eftv bütün paketleri görme izni (`QUERY_ALL_PACKAGES`) istemez, yalnızca açılabilen uygulamaları ve ana ekranları görür.
 
 ### Geri dönmek
 
-TV'nin arayüzüne bir kez bakmak için **Ayarlar > TV'nin kendi arayüzünü aç**. Ana Ekran tuşunu bilgisayarsız geri vermek için **Ayarlar > Ana Ekran tuşu**nu **TV** yap; Eftv uygulama olarak durur, aynı yerden geri alınır. Tamamen kaldırmak için:
+TV'nin arayüzüne bir kez bakmak için **Ayarlar > TV'nin kendi arayüzünü aç**. Ana Ekran tuşunu ona geri vermek için **Ayarlar > Varsayılan ana ekran**. Tamamen kaldırmak için TV'nin uygulama ayarlarını ya da şu komutu kullan:
 
 ```sh
 adb uninstall tv.dalga.launcher
 ```
 
 Paket adı uygulamanın eski adından kalma; değişseydi yeni sürüm eskisinin üstüne kurulmazdı. TV'nin kendi arayüzü silinmediği için kaldırınca otomatik geri gelir. `pm disable` ile onu kapatmanı önermem: Eftv açılmazsa TV ana ekransız kalır.
-
-### HDMI ya da canlı TV açılmıyorsa
-
-**Ayarlar > Canlı TV ve HDMI > Giriş bilgileri** sayfası son açma denemelerini, TV'nin bildirdiği girişleri ve bunları açabilen ekranları gösterir. Sorun bildirirken bu sayfanın fotoğrafı yeter.
 
 ## Derleme
 
@@ -91,7 +93,7 @@ Her gönderimde GitHub Actions testleri çalıştırır; APK ve ekran görüntü
 
 | Karar | Kazanç |
 |---|---|
-| Compose, Leanback, AndroidX, Glide yok | APK yaklaşık 200 KB, az sınıf yüklenir |
+| Compose, Leanback, AndroidX, Glide yok | APK yaklaşık 180 KB, az sınıf yüklenir |
 | Bütün ekran tek `View` ([HomeView](app/src/main/java/tv/dalga/launcher/HomeView.kt)) | Layout ve inflate maliyeti yok, çizimde bellek ayrılmaz |
 | Blur, ışık ve dalgalar 384x216'lık tek görsele işlenir ([Backdrop](app/src/main/java/tv/dalga/launcher/Backdrop.kt)) | GPU arka plan için tek doku çizer |
 | Kartlar hazır boyutta diske yazılır, bellekte en çok 10 MB ([Art](app/src/main/java/tv/dalga/launcher/Art.kt)) | İkonlar her açılışta paketlerden okunmaz |

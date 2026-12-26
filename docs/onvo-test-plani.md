@@ -1,0 +1,81 @@
+# ONVO test planı (Android 13, WhaleOS)
+
+Buradaki adımlar **TV'de elle** yapılır. Hiçbiri henüz gerçek ONVO üzerinde denenmedi; "Sonuç" sütununu sen doldur.
+
+## Başlamadan
+
+1. TV'nin model adını ve Android sürümünü yaz: **Ayarlar > Hakkında**.
+2. Bu listedeki bir adım takılırsa ekranın fotoğrafını çek ve hangi adım olduğunu not et.
+3. TV'nin kendi arayüzü silinmez ya da kapatılmaz. Her an **Eftv > Ayarlar > TV'nin kendi arayüzünü aç** ile oraya geçebilirsin.
+
+## 1. Kurulum
+
+| # | Yapılacak | Beklenen | Sonuç |
+|---|---|---|---|
+| 1.1 | `eftv-1.5.apk`'yı 1.4'ün üstüne kur | "Uygulama yüklendi"; imza ya da sürüm hatası çıkmaz | |
+| 1.2 | Eftv'yi uygulama listesinden aç | Ana ekran gelir; favoriler, sıra, gizliler ve tema eskisi gibidir | |
+| 1.3 | Android **Ayarlar > Erişilebilirlik**'e bak | Eftv listede yoktur; başka servis açıksa hâlâ açıktır | |
+| 1.4 | Eftv ana ekranına ve Ayarlar'a bak | Canlı TV ve HDMI satırı, "Ana ekran koruması" ve "Ana Ekran tuşu" yoktur | |
+
+## 2. Varsayılan ana ekran seçimi
+
+| # | Yapılacak | Beklenen | Sonuç |
+|---|---|---|---|
+| 2.1 | **Eftv > Ayarlar > Varsayılan ana ekran** satırının sağındaki değere bak | TV'nin kendi arayüzünün adı ya da "Seçilmedi" yazar | |
+| 2.2 | Satırı seç | Android'in kendi seçim penceresi ya da ayar ekranı açılır | |
+| 2.3 | Vazgeç, geri dön | Varsayılan değişmemiştir | |
+| 2.4 | Yeniden aç, Eftv'yi seç | Satırın değeri "Eftv" olur | |
+| 2.5 | Aynı satırdan TV'nin arayüzünü geri seç, sonra yine Eftv'yi seç | İki yönde de çalışır | |
+
+**2.2'de bir şey açılmazsa** ya da **2.4'ten sonra değer "Eftv" olmazsa** WhaleOS bu seçimi kısıtlıyor demektir. Eftv bunu zorlamaz. Bu durumda Ana Ekran tuşuna basınca Android "hangisi açılsın" diye soruyor mu, ona da bak.
+
+## 3. Kumanda
+
+Her satırı önce **Eftv ana ekranındayken**, sonra **bir uygulamanın içindeyken**, sonra **bekleme ekranı (büyük saat) açıkken** dene.
+
+| # | Tuş | Beklenen | Eftv'de | Uygulamada | Beklemede |
+|---|---|---|---|---|---|
+| 3.1 | HOME | Eftv ana ekranı, ilk uygulama odakta | | | |
+| 3.2 | HDMI | TV'nin kendi HDMI ekranı | | | |
+| 3.3 | TV | TV'nin kendi canlı yayın ekranı, uydu kanalları | | | |
+| 3.4 | SOURCE | TV'nin giriş seçim penceresi | | | |
+| 3.5 | Ses + / − / sessiz | Ses değişir | | | |
+| 3.6 | BACK | Eftv'de bir adım geri, ana ekranda kalır; uygulamada uygulamanın geri davranışı | | | |
+| 3.7 | Yön tuşları ve Tamam | Odak takılmadan ilerler | | — | İlk basış yalnızca saati kapatır |
+
+HDMI ya da canlı TV izlerken HOME'a bas: Eftv gelmeli. Sonra TV ya da HDMI tuşuyla yayına geri dön.
+
+## 4. Kapatıp açma
+
+| # | Yapılacak | Beklenen | Sonuç |
+|---|---|---|---|
+| 4.1 | Kumandadan kapat, 10 saniye sonra aç | Son ekran ya da Eftv gelir, donma olmaz | |
+| 4.2 | TV'nin fişini çek, 30 saniye sonra tak ve aç | Varsayılan Eftv ise Eftv gelir. Süresini yaz | |
+| 4.3 | Geceden sabaha beklemede bırak, sabah aç | Saat ve tarih doğrudur, kumanda hemen yanıt verir | |
+| 4.4 | Eftv'de 3 dakika hiçbir tuşa basma | Büyük saat gelir; bir tuş ana ekrana döndürür | |
+
+WhaleOS'un açılışta kendi arayüzünü ya da son izlenen kanalı göstermesi TV'nin kararıdır. Öyleyse 4.2'ye yaz ve HOME tuşunun Eftv'yi açtığını kontrol et.
+
+## 5. Uygulamalar
+
+| # | Yapılacak | Beklenen | Sonuç |
+|---|---|---|---|
+| 5.1 | YouTube, Netflix, Disney+, Prime Video, beIN CONNECT ve Nuvio'yu tek tek aç | Hepsi açılır | |
+| 5.2 | Her birinden HOME ile dön | Eftv gelir | |
+| 5.3 | Her birinden BACK ile çık | Eftv'ye dönülür, odak açılan uygulamadadır | |
+| 5.4 | Bir uygulamada Tamam'ı basılı tut; yerini değiştir, gizle, geri getir | Değişiklik kalıcıdır | |
+| 5.5 | TV'yi kapatıp aç, favorilere bak | Sıra ve gizliler aynıdır | |
+| 5.6 | Üstteki büyük içerik kartlarına bak | İçerik paylaşan uygulamalarda 1.4'teki gibi görünür | |
+
+## 6. İnternet yokken
+
+| # | Yapılacak | Beklenen | Sonuç |
+|---|---|---|---|
+| 6.1 | Modemi kapat ya da Wi-Fi'ı kes | Eftv açık kalır, nokta kırmızı olur | |
+| 6.2 | İnternetsizken TV'yi kapatıp aç | Ana ekran ve uygulama simgeleri gelir | |
+| 6.3 | İnterneti geri aç | Nokta kendiliğinden yeşil olur | |
+
+## Geri dönüş
+
+- Varsayılanı değiştirmek: **Eftv > Ayarlar > Varsayılan ana ekran** ya da TV'nin **Ayarlar > Uygulamalar** bölümü.
+- Tamamen kaldırmak: TV'nin **Ayarlar > Uygulamalar > Eftv > Kaldır**. TV kendi arayüzüne döner.

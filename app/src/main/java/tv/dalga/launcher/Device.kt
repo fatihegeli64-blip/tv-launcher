@@ -65,9 +65,17 @@ class NetworkWatch(ctx: Context, private val onChange: (icon: Int, label: Int) -
     override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = report(caps)
     override fun onLost(network: Network) = report(null)
 
-    private fun report(c: NetworkCapabilities?) = when {
-        c == null -> onChange(R.drawable.ic_offline, R.string.net_none)
-        c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> onChange(R.drawable.ic_ethernet, R.string.net_cable)
-        else -> onChange(R.drawable.ic_wifi, R.string.net_wifi)
+    private var last = 0
+
+    private fun report(c: NetworkCapabilities?) {
+        val (icon, label) = when {
+            c == null -> R.drawable.ic_offline to R.string.net_none
+            c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> R.drawable.ic_ethernet to R.string.net_cable
+            else -> R.drawable.ic_wifi to R.string.net_wifi
+        }
+        // Sinyal gücü her değiştiğinde de çağrılır; durum aynıysa ekran yeniden çizilmesin.
+        if (icon == last) return
+        last = icon
+        onChange(icon, label)
     }
 }

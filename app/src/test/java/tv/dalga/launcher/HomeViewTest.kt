@@ -183,6 +183,42 @@ class HomeViewTest {
         assertEquals(248, s.watchEntries[0].card!!.bitmap.width)
     }
 
+    @Test fun `ust bolum odaktaki uygulamanin iceriklerini gosterir, tamam icerigi acar`() {
+        val s = Stage(shelf = 2)
+        assertEquals("YouTube", s.host.shelf)
+        s.key(KEYCODE_DPAD_UP); s.key(KEYCODE_DPAD_RIGHT)
+        assertEquals(HomeView.Section.SHELF, s.view.section)
+        s.key(KEYCODE_DPAD_CENTER)
+        assertEquals("watch:Bozkırın Sesi", s.host.log.last())
+        s.view.resumeScene(); s.settle()
+        s.key(KEYCODE_DPAD_RIGHT, 20); s.key(KEYCODE_DPAD_UP); assertEquals(HomeView.Section.TOP, s.view.section)
+        s.key(KEYCODE_DPAD_DOWN, 2); assertEquals(HomeView.Section.DOCK, s.view.section)
+        // Sağdaki uygulamaya geçip beklemeden yukarı basınca önceki uygulamanın içeriğine gidilmez.
+        s.key(KEYCODE_DPAD_RIGHT); s.key(KEYCODE_DPAD_UP)
+        assertEquals("Netflix", s.host.shelf)
+        assertEquals(HomeView.Section.SHELF, s.view.section)
+        s.key(KEYCODE_DPAD_CENTER); assertEquals("watch:Bozkırın Sesi", s.host.log.last()); s.view.resumeScene()
+        // İçeriği olmayan uygulamada yukarı tuşu doğrudan üst çubuğa çıkar.
+        s.key(KEYCODE_DPAD_DOWN); s.key(KEYCODE_DPAD_RIGHT); s.settle(); s.key(KEYCODE_DPAD_UP)
+        assertEquals(HomeView.Section.TOP, s.view.section)
+        s.settle(); assertFalse(s.view.animating)
+    }
+
+    @Test fun `giriste basili tutunca acma yollari gelir`() {
+        val s = Stage()
+        s.key(KEYCODE_DPAD_DOWN); assertEquals(HomeView.Section.INPUTS, s.view.section)
+        s.hold(KEYCODE_DPAD_CENTER)
+        assertEquals("ways:Canlı TV", s.host.log.last())
+    }
+
+    @Test fun `icerikler kalkinca odak uygulamaya iner`() {
+        val s = Stage(shelf = 1)
+        s.key(KEYCODE_DPAD_UP); assertEquals(HomeView.Section.SHELF, s.view.section)
+        s.view.setShelves(emptyMap()); s.settle()
+        assertEquals(HomeView.Section.DOCK, s.view.section)
+        assertEquals("YouTube", s.view.focusedApp()?.label)
+    }
+
     private fun Stage.search(vararg keys: Char) {
         view.openSearch(entries.take(4), null)
         for (k in keys) view.search.type(k)
@@ -238,7 +274,8 @@ class HomeViewTest {
     }
 
     @Test fun `binlerce rastgele tusta cokmez ve sonunda durulur`() {
-        val s = Stage(watch = 6)
+        val s = Stage(watch = 6, shelf = 4)
+        val shelves = s.entries.take(4).associate { a -> a.pkg to List(5) { s.demoWatch(it, a) } }
         val keys = intArrayOf(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_UP, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER, KEYCODE_BACK, KEYCODE_MENU)
         val r = java.util.Random(7)
         repeat(6000) { i ->
@@ -246,6 +283,7 @@ class HomeViewTest {
                 i % 400 == 0 -> s.view.openSearch(s.entries.take(5)) {}
                 i % 151 == 0 -> s.view.setApps(s.entries.shuffled(r).take(r.nextInt(8)), s.entries.shuffled(r).take(r.nextInt(17)))
                 i % 97 == 0 -> s.view.setWatch(s.watchEntries.take(r.nextInt(7)))
+                i % 71 == 0 -> s.view.setShelves(shelves.filter { r.nextBoolean() }.mapValues { it.value.take(1 + r.nextInt(5)) })
                 i % 53 == 0 -> s.view.goHome()
                 r.nextInt(12) == 0 -> s.hold(KEYCODE_DPAD_CENTER)
                 else -> s.key(keys[r.nextInt(keys.size)])
@@ -290,7 +328,7 @@ class HomeViewTest {
         }
         val a = AppEntry("x.bad", "x.bad.M", "Bozuk", 1, false, false)
         bad.analyze(a)
-        val store = ArtStore(s.activity, bad, hardware = false).apply { configure(20, 32, 18) }
+        val store = ArtStore(s.activity, bad, hardware = false).apply { configure(20, 32, 18, 60, 34) }
         store.get(a, ArtStore.Kind.CARD)
         Work.art.submit {}.get()
         org.robolectric.shadows.ShadowLooper.idleMainLooper()

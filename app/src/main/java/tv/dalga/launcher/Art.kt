@@ -176,8 +176,11 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
         return BitmapFactory.decodeFile(w.file.path, o)
     }
 
-    /** İçerik kartı: yatay afiş kenardan kenara; dikey afiş ya da afişsiz içerik başlığıyla birlikte. */
-    private fun content(a: WatchEntry, w: Int, h: Int): Bitmap {
+    /**
+     * İçerik kartı: yatay afiş kenardan kenara; dikey afiş ya da afişsiz içerik başlığıyla birlikte. Büyük kartın
+     * ([big]) yazısını ekran çizer; burada yalnızca yazının okunacağı koyu geçiş hazırlanır.
+     */
+    fun content(a: WatchEntry, w: Int, h: Int, big: Boolean): Bitmap {
         // Afişte saydamlık yok; 16 bit renk bellekte yarı yer tutar.
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
         val c = Canvas(b)
@@ -189,6 +192,11 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
         if (p != null && p.width > p.height * 1.2f) {
             val s = max(fw / p.width, fh / p.height)
             c.drawBitmap(p, Matrix().apply { setScale(s, s); postTranslate((fw - p.width * s) / 2, (fh - p.height * s) / 2) }, paint)
+        } else if (big) {
+            if (p != null) {
+                val s = fh / p.height
+                c.drawBitmap(p, Matrix().apply { setScale(s, s); postTranslate(fw - p.width * s, 0f) }, paint)
+            }
         } else {
             var x = fw * 0.07f
             if (p != null) {
@@ -199,11 +207,15 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
             label(c, a.title, x, fh / 2, fw * 0.95f, fh * 0.14f, inkOn(a.color))
         }
         p?.recycle()
+        if (big) {
+            paint.shader = LinearGradient(0f, fh * 0.42f, 0f, fh, 0, 0xD9000000.toInt(), Shader.TileMode.CLAMP)
+            c.drawRect(0f, fh * 0.42f, fw, fh, paint)
+        }
         return b
     }
 
     fun card(a: Artwork, w: Int, h: Int): Bitmap = when (a) {
-        is WatchEntry -> content(a, w, h)
+        is WatchEntry -> content(a, w, h, false)
         else -> card(a as AppEntry, w, h)
     }
 
@@ -384,6 +396,7 @@ class ArtStore(
     /** GPU belleğinde tek kopya tutar. Yalnızca donanım hızlandırmalı tuvalde çizilebilir. */
     private val hardware: Boolean = true,
 ) {
+    /** TILE: uygulamanın kare kutusu, içeriğin üst bölümdeki büyük kartı. CARD: 16:9 küçük kart. */
     enum class Kind { TILE, CARD }
 
     private val dir = File(ctx.cacheDir, DIR).apply { mkdirs() }
@@ -399,15 +412,19 @@ class ArtStore(
     private var tileSize = 0
     private var cardW = 0
     private var cardH = 0
+    private var bigW = 0
+    private var bigH = 0
     var onReady: () -> Unit = {}
     var memoryBytes = 0
         private set
 
     /** Kart boyutları ekran çözünürlüğüne göre verilir; ekrandan büyük doku tutulmaz. */
-    fun configure(tile: Int, width: Int, h: Int) {
+    fun configure(tile: Int, width: Int, h: Int, bigWidth: Int, bigHeight: Int) {
         // 16 bit görselin satırı 4 bayta tamamlanmazsa bazı GPU sürücüleri satırları kaydırıp kartı eğik çizer.
         val w = width + (width and 1)
         if (tile == tileSize && w == cardW && h == cardH) return
+        bigW = bigWidth + (bigWidth and 1)
+        bigH = bigHeight
         tileSize = tile
         cardW = w
         cardH = h
@@ -473,23 +490,29 @@ class ArtStore(
         if (a.tile == null && a.card == null) loaded.remove(a)
     }
 
+    /** Kart yeniden üretilsin; eksik hazırlanmış olabilir. */
+    fun forget(a: Artwork) {
+        drop(a, true)
+        drop(a, false)
+    }
+
     /** Artık gösterilmeyenlerin kartlarını bellekten bırakır. */
     fun retain(shown: Collection<Artwork>) {
         val alive = shown.toHashSet()
-        for (a in loaded.filter { it !in alive }) {
-            drop(a, true)
-            drop(a, false)
-        }
+        for (a in loaded.filter { it !in alive }) forget(a)
     }
 
     private fun load(a: Artwork, kind: Kind): Bitmap? {
-        val size = if (kind == Kind.TILE) "t$tileSize" else "c$cardW"
+        val size = if (kind == Kind.CARD) "c$cardW" else if (a is WatchEntry) "b$bigW" else "t$tileSize"
         val file = File(dir, "${a.artKey}-$size")
         val options = BitmapFactory.Options()
         if (a is WatchEntry) options.inPreferredConfig = Bitmap.Config.RGB_565
         val soft = BitmapFactory.decodeFile(file.path, options) ?: run {
-            // İçeriklerin kare kutusu yoktur, yalnızca uygulamaların.
-            val b = if (kind == Kind.TILE) renderer.tile(a as AppEntry, tileSize) else renderer.card(a, cardW, cardH)
+            val b = when {
+                kind == Kind.CARD -> renderer.card(a, cardW, cardH)
+                a is WatchEntry -> renderer.content(a, bigW, bigH, true)
+                else -> renderer.tile(a as AppEntry, tileSize)
+            }
             // Afişi henüz inmemiş kart geçicidir, diske yazılmaz.
             if (a !is WatchEntry || a.file.exists()) store(b, file)
             b

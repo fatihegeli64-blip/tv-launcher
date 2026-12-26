@@ -36,9 +36,15 @@ class InputActivity : Activity() {
 
     /** Görüntü en az bir kez geldi. */
     private var seen = false
+    private var lastReason = -1
 
     private val hide = Runnable { note.animate().alpha(0f).setDuration(200) }
-    private val late = Runnable { if (!seen) say(getString(R.string.live_no_picture), 7000) }
+    private val late = Runnable {
+        if (!seen) {
+            if (lastReason < 0) prefs.note("$label|Eftv: ${channels.getOrNull(at)?.number.orEmpty()} no answer")
+            say(getString(R.string.live_no_picture), 7000)
+        }
+    }
     private val jump = Runnable {
         val i = channels.indexOfFirst { it.number == digits }
         digits = ""
@@ -89,6 +95,7 @@ class InputActivity : Activity() {
                 if (isDestroyed) return@post
                 channels = found
                 val last = prefs.lastChannel
+                prefs.note("$label|Eftv: ${found.size} #")
                 if (found.isEmpty()) fail() else tune(found.indexOfFirst { it.uri.toString() == last }.coerceAtLeast(0))
             }
         }
@@ -118,6 +125,7 @@ class InputActivity : Activity() {
             tv.tune(id, uri)
         } catch (e: Exception) {
             // Üretici servisi girişi başka uygulamalara kapatmış olabilir.
+            prefs.note("$label|Eftv: ${e.javaClass.simpleName}")
             fail()
         }
     }
@@ -138,11 +146,13 @@ class InputActivity : Activity() {
     }
 
     private val events = object : TvView.TvInputCallback() {
-        override fun onConnectionFailed(inputId: String) = fail()
-        override fun onDisconnected(inputId: String) = fail()
+        override fun onConnectionFailed(inputId: String) { prefs.note("$label|Eftv: connection failed"); fail() }
+        override fun onDisconnected(inputId: String) { prefs.note("$label|Eftv: disconnected"); fail() }
 
         override fun onVideoAvailable(inputId: String) {
+            if (!seen) prefs.note("$label|Eftv: OK")
             seen = true
+            setResult(RESULT_OK)
             note.removeCallbacks(late)
             say(channels.getOrNull(at)?.let(::name) ?: label, NOTE_MS)
         }
@@ -154,6 +164,8 @@ class InputActivity : Activity() {
                 TvInputManager.VIDEO_UNAVAILABLE_REASON_WEAK_SIGNAL -> R.string.live_weak
                 else -> R.string.live_no_signal
             }
+            if (reason != lastReason) prefs.note("$label|Eftv: ${channels.getOrNull(at)?.number.orEmpty()} no video, $reason")
+            lastReason = reason
             say("${channels.getOrNull(at)?.let(::name) ?: label} · ${getString(text)}", 0)
         }
 

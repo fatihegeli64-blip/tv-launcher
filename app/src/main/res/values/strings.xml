@@ -98,10 +98,10 @@
     <string name="live_blocked">Bu yayın çocuk kilidiyle kapalı</string>
     <string name="live_no_channel">Bu numarada kanal yok</string>
     <string name="live_failed">TV bu girişi açmadı, başka bir yol seç</string>
-    <string name="live_with_app">Bu uygulamayla aç</string>
     <string name="live_with_stock">TV\'nin kendi arayüzünde aç</string>
     <string name="live_with_stock_sub">Girişi oradan seç; dönmek için Ana Ekran\'a bas</string>
-    <string name="live_retry">Yeniden dene</string>
+    <string name="live_with_own">Eftv\'nin içinde aç</string>
+    <string name="live_ways">Açma yolu seç</string>
     <string name="set_report">Giriş bilgileri</string>
     <string name="set_report_sub">HDMI ya da canlı TV açılmıyorsa gerekir</string>
     <string name="net_wifi">Wi-Fi bağlı</string>

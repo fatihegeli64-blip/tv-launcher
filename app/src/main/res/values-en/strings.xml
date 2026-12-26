@@ -98,10 +98,10 @@
     <string name="live_blocked">Blocked by parental controls</string>
     <string name="live_no_channel">No channel with this number</string>
     <string name="live_failed">The TV refused. Choose another way</string>
-    <string name="live_with_app">Open with this app</string>
     <string name="live_with_stock">Open in the TV\'s own home</string>
     <string name="live_with_stock_sub">Pick the input there; press Home to come back</string>
-    <string name="live_retry">Try again</string>
+    <string name="live_with_own">Open inside Eftv</string>
+    <string name="live_ways">Choose how to open</string>
     <string name="set_report">Input details</string>
     <string name="set_report_sub">Needed when HDMI or live TV does not open</string>
     <string name="net_wifi">Wi-Fi connected</string>

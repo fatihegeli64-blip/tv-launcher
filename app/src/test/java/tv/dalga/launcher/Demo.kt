@@ -59,7 +59,10 @@ class FakeHost : HomeView.Host {
     var opened: String? = null
     lateinit var onMenu: (AppEntry) -> Unit
     override fun open(a: AppEntry) { log += "open:${a.label}" }
+    override fun menu(i: InputEntry) { log += "ways:${i.label}" }
     override fun open(w: WatchEntry) { log += "watch:${w.title}" }
+    override fun shelfShown(a: AppEntry) { shelf = a.label }
+    var shelf: String? = null
     override fun open(i: InputEntry) { log += "input:${i.label}" }
     override fun menu(a: AppEntry) { log += "menu:${a.label}"; if (::onMenu.isInitialized) onMenu(a) }
     override fun addToDock() { log += "add" }
@@ -68,7 +71,7 @@ class FakeHost : HomeView.Host {
     override fun lastOpened(a: AppEntry) = opened
 }
 
-class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: Int = 7, inputs: Int = 3, watch: Int = 0) {
+class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: Int = 7, inputs: Int = 3, watch: Int = 0, shelf: Int = 0) {
     val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     private val apps = DEMO.take(count).associateBy { "app." + it.name.lowercase().filter(Char::isLetterOrDigit) }
     private val renderer = DemoRenderer(activity, apps)
@@ -99,17 +102,19 @@ class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: 
         view.setApps(entries.take(dockSize), entries.sortedBy { it.label })
         watchEntries = List(watch) { i -> demoWatch(i) }
         view.setWatch(watchEntries)
+        // İlk [shelf] uygulamanın altışar içeriği var, diğerlerinin yok.
+        if (shelf > 0) view.setShelves(entries.take(shelf).withIndex().associate { (k, a) -> a.pkg to List(6) { demoWatch(it + k, a) } })
         view.resumeScene()
         settle()
     }
 
-    private fun demoWatch(i: Int): WatchEntry {
+    fun demoWatch(i: Int, app: AppEntry = entries[i % entries.size]): WatchEntry {
         val (title, sub, progress) = POSTERS[i % POSTERS.size]
         val file = File(activity.cacheDir, "p$i")
         val b = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888)
         paintPoster(Canvas(b), i)
         file.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        return WatchEntry(entries[i % entries.size], title, "${entries[i % entries.size].label} · $sub", progress, null, file, Intent()).also(renderer::analyze)
+        return WatchEntry(app, title, "${app.label} · $sub", progress, null, file, Intent()).also(renderer::analyze)
     }
 
     /** Örnek afiş: gökyüzü, güneş, dağlar. */

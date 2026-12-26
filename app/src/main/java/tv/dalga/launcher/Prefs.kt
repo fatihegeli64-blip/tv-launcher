@@ -31,6 +31,22 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("guarded_boot", -1)
         set(v) = sp.edit().putInt("guarded_boot", v).apply()
 
+    /** İçerik listesini doldurması bir kez istenmiş uygulamalar. */
+    var asked: Set<String>
+        get() = sp.getStringSet("asked", null).orEmpty()
+        set(v) = sp.edit().putStringSet("asked", v).apply()
+
+    /** Kullanıcının seçip kullandığı açma yolu: TV'deki ekranın adı ya da [Inputs.OWN]. */
+    fun route(live: Boolean): String? = sp.getString(if (live) "route_live" else "route_port", null)
+
+    fun setRoute(live: Boolean, v: String) = sp.edit().putString(if (live) "route_live" else "route_port", v).apply()
+
+    /** Girişleri açma denemelerinin son satırları; "Giriş bilgileri" sayfasında görünür. */
+    val trail: List<String>
+        get() = sp.getString("trail", null)?.split('\n').orEmpty()
+
+    fun note(text: String) = sp.edit().putString("trail", (trail + text.replace('\n', ' ')).takeLast(8).joinToString("\n")).apply()
+
     /** Canlı yayında en son izlenen kanalın adresi. */
     var lastChannel: String?
         get() = sp.getString("channel", null)

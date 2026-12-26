@@ -34,9 +34,18 @@ class WatchEntry(
     }
 }
 
+/** [row]: "Senin için" satırı; [shelves]: paket adına göre her uygulamanın kendi içerikleri, üstteki büyük kartlar. */
+class Content(@JvmField val row: List<WatchEntry>, @JvmField val shelves: Map<String, List<WatchEntry>>) {
+    val all get() = (row + shelves.values.flatten()).distinct()
+
+    companion object {
+        val EMPTY = Content(emptyList(), emptyMap())
+    }
+}
+
 /**
- * "Senin için" satırı: uygulamaların Android TV'nin ortak içerik sağlayıcısına yazdığı yarım kalanlar ve öneriler.
- * Hiçbir uygulama yazmıyorsa liste boş kalır ve satır görünmez.
+ * Uygulamaların Android TV'nin ortak içerik sağlayıcısına yazdığı yarım kalanlar ve öneriler. Hiç yazmayan
+ * uygulamanın içeriği boştur; o uygulamadayken büyük kartların yerinde adı görünür.
  */
 class ForYou(private val ctx: Context, private val renderer: ArtRenderer, private val onChange: () -> Unit) {
     private val dir = File(ctx.cacheDir, "posters").apply { mkdirs() }
@@ -70,39 +79,62 @@ class ForYou(private val ctx: Context, private val renderer: ArtRenderer, privat
         watching = false
     }
 
-    /** Arka planda çağrılır. Değişmeyen girdiler [known] içindeki nesneleriyle döner; afişleri yeniden yüklenmez. */
-    fun load(apps: List<AppEntry>, known: List<WatchEntry>): List<WatchEntry> {
-        if (!allowed(ctx)) return emptyList()
+    /** Arka planda çağrılır. [dock]: ana ekran sırasındaki paketler. Değişmeyen girdiler [known] içindeki nesneleriyle döner; afişleri yeniden yüklenmez. */
+    fun load(apps: List<AppEntry>, dock: List<String>, known: List<WatchEntry>): Content {
+        if (!allowed(ctx)) return Content.EMPTY
         val byPkg = apps.associateBy { it.pkg }
-        val found = ArrayList<WatchEntry>()
-        read(WatchNextPrograms.CONTENT_URI, WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS, byPkg, MAX, found)
+        val old = known.associateBy { it.artKey + it.title }
+        val same = HashMap<String, WatchEntry>()
+        // Aynı içerik iki listede de olabilir; kartı bir kez üretilsin.
+        fun List<WatchEntry>.unique() = map { w ->
+            val key = w.artKey + w.title
+            same.getOrPut(key) { old[key]?.takeIf { it.sameAs(w) } ?: w }
+        }.distinct()
+
+        val next = read(WatchNextPrograms.CONTENT_URI, WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS, byPkg).unique()
+        val picks = read(PreviewPrograms.CONTENT_URI, PreviewPrograms.COLUMN_WEIGHT, byPkg).unique()
+        val shelves = (next + picks).distinct().filter { it.app.pkg in dock }.groupBy { it.app.pkg }.mapValues { it.value.take(PER_APP) }
         // Tek bir uygulama satırı doldurmasın.
-        read(PreviewPrograms.CONTENT_URI, PreviewPrograms.COLUMN_WEIGHT, byPkg, 3, found)
-        return found.distinctBy { it.artKey + it.title }.take(MAX).map { w -> known.firstOrNull { it.sameAs(w) } ?: w }
+        val few = picks.groupBy { it.app.pkg }.flatMapTo(HashSet()) { it.value.take(3) }
+        return Content((next + picks.filter { it in few }).distinct().take(MAX), shelves)
     }
 
-    private fun read(uri: Uri, rank: String, apps: Map<String, AppEntry>, perApp: Int, out: ArrayList<WatchEntry>) {
+    /** Uygulama başına en öndeki [PER_APP] içerik, [rank] sütununa göre büyükten küçüğe. */
+    private fun read(uri: Uri, rank: String, apps: Map<String, AppEntry>): List<WatchEntry> {
         val columns = arrayOf(
             WatchNextPrograms.COLUMN_PACKAGE_NAME, WatchNextPrograms.COLUMN_TITLE, WatchNextPrograms.COLUMN_EPISODE_TITLE,
             WatchNextPrograms.COLUMN_SHORT_DESCRIPTION, WatchNextPrograms.COLUMN_POSTER_ART_URI, WatchNextPrograms.COLUMN_INTENT_URI,
             WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS, WatchNextPrograms.COLUMN_DURATION_MILLIS, rank,
         )
-        val rows = ArrayList<Pair<Long, WatchEntry>>()
+        val out = ArrayList<WatchEntry>()
         try {
             ctx.contentResolver.query(uri, columns, null, null, null)?.use { c ->
-                while (c.moveToNext() && rows.size < 200) entry(c, apps)?.let { rows += c.getLong(8) to it }
+                // Bazı uygulamalar yüzlerce satır yazar. Önce yalnızca sıraya bak, içeriği gösterilecekler için oku.
+                val rows = ArrayList<Pair<Long, Int>>()
+                while (c.moveToNext() && rows.size < 2000) if (c.getString(0) in apps) rows += c.getLong(8) to c.position
+                val count = HashMap<String, Int>()
+                for ((_, at) in rows.sortedByDescending { it.first }) {
+                    c.moveToPosition(at)
+                    val n = count.getOrDefault(c.getString(0), 0)
+                    if (n >= PER_APP) continue
+                    out += entry(c, apps) ?: continue
+                    count[c.getString(0)] = n + 1
+                }
             }
         } catch (e: Exception) {
             // Sağlayıcı yok, izin kısıtlı ya da sütun desteklenmiyor.
-            return
         }
-        val count = HashMap<String, Int>()
-        for ((_, w) in rows.sortedByDescending { it.first }) {
-            val n = count.getOrDefault(w.app.pkg, 0)
-            if (n >= perApp) continue
-            count[w.app.pkg] = n + 1
-            out += w
-        }
+        return out
+    }
+
+    /**
+     * İçeriği olmayan uygulamaya listesini doldurmasını söyler. Bunu normalde Google'ın ana ekranı yapar; onsuz TV'lerde
+     * uygulamalar hiç doldurmayabilir. Uygulamanın sürecini başlattığı için uygulama başına bir kez çağrılmalı.
+     */
+    fun ask(pkg: String) = try {
+        ctx.sendBroadcast(Intent(TvContract.ACTION_INITIALIZE_PROGRAMS).setPackage(pkg))
+    } catch (e: Exception) {
+        // Bu yazılımda yalnızca sisteme açık.
     }
 
     private fun entry(c: Cursor, apps: Map<String, AppEntry>): WatchEntry? {
@@ -124,7 +156,7 @@ class ForYou(private val ctx: Context, private val renderer: ArtRenderer, privat
 
     /** Afişi indirir, rengini çıkarır. Arka planda çağrılır; ağ yoksa kart uygulamanın rengi ve başlıkla çizilir. */
     fun prepare(w: WatchEntry) {
-        if (w.thumb != null) return
+        if (w.thumb != null && w.file.exists()) return
         if (!w.file.exists() && w.poster != null) {
             val tmp = File(dir, w.file.name + ".tmp")
             try {
@@ -146,6 +178,7 @@ class ForYou(private val ctx: Context, private val renderer: ArtRenderer, privat
                 tmp.delete()
             }
         }
+        if (w.thumb != null && !w.file.exists()) return
         w.color = w.app.color
         renderer.analyze(w)
     }
@@ -169,6 +202,7 @@ class ForYou(private val ctx: Context, private val renderer: ArtRenderer, privat
     companion object {
         const val PERMISSION = "android.permission.READ_TV_LISTINGS"
         private const val MAX = 10
+        private const val PER_APP = 8
         private const val MAX_POSTER = 3 * 1024 * 1024
 
         fun allowed(ctx: Context) = ctx.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED

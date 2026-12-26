@@ -69,6 +69,15 @@ class ShotsTest {
         s.view.setClock("21:43", "26 Aralık Cumartesi"); s.settle(); s.shot("a2-bekleme")
     }
 
+    @Test fun shelf() {
+        val s = Stage(watch = 6, shelf = 5)
+        s.shot("u1-youtube")
+        s.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT, 2); s.settle(); s.shot("u2-prime")
+        s.key(android.view.KeyEvent.KEYCODE_DPAD_UP); s.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT); s.settle(); s.shot("u3-icerik")
+        s.key(android.view.KeyEvent.KEYCODE_DPAD_DOWN, 3); s.settle(); s.shot("u4-senin-icin")
+        s.key(android.view.KeyEvent.KEYCODE_BACK); s.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT, 6); s.settle(); s.shot("u5-iceriksiz")
+    }
+
     @Test fun search() {
         val s = Stage(watch = 6)
         s.view.openSearch(s.entries.take(9)) {}

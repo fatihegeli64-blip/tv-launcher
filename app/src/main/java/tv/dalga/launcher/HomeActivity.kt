@@ -7,14 +7,17 @@ import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.pm.LauncherApps
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -32,7 +35,7 @@ class HomeActivity : Activity(), HomeView.Host {
     private lateinit var inputs: Inputs
     private lateinit var network: NetworkWatch
     private lateinit var forYou: ForYou
-    @Volatile private var watch = emptyList<WatchEntry>()
+    @Volatile private var content = Content.EMPTY
     private lateinit var launcherApps: LauncherApps
 
     /** Kurulu olanların tümü; gizliler dahil. */
@@ -80,7 +83,10 @@ class HomeActivity : Activity(), HomeView.Host {
 
         inputs = Inputs(this) { loadInputs() }
         forYou = ForYou(applicationContext, renderer) { loadForYou() }
-        network = NetworkWatch(this) { icon, label -> view.setNetwork(icon, getString(label)) }
+        network = NetworkWatch(this) { icon, label ->
+            view.setNetwork(icon, getString(label))
+            if (icon != R.drawable.ic_offline) retryPosters()
+        }
         launcherApps = getSystemService(LauncherApps::class.java)
         launcherApps.registerCallback(packages, Work.main)
         rescan()
@@ -106,6 +112,7 @@ class HomeActivity : Activity(), HomeView.Host {
     }
 
     override fun onStop() {
+        stoppedAt = SystemClock.elapsedRealtime()
         unregisterReceiver(ticker)
         network.stop()
         inputs.stop()
@@ -115,6 +122,8 @@ class HomeActivity : Activity(), HomeView.Host {
 
     override fun onResume() {
         super.onResume()
+        // Ekran geçişi bitmeden yeni ekran açılmasın.
+        Work.main.post(::routeReturned)
         // İzin ekran açıkken verilmiş olabilir: kurulum betiği verirken koruma Eftv'yi çoktan öne getirmiş olur.
         if (prefs.forYou && forYou.start()) loadForYou()
         view.speak = getSystemService(AccessibilityManager::class.java)
@@ -132,6 +141,9 @@ class HomeActivity : Activity(), HomeView.Host {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Ana Ekran tuşuyla dönüldü; bekleyen yol denenmesin.
+        routes.clear()
+        homePressed = true
         view.goHome()
     }
 
@@ -168,7 +180,7 @@ class HomeActivity : Activity(), HomeView.Host {
             val same = found.size == known.size && found.indices.all { found[it] === known[it] }
             if (!same) Work.main.post {
                 apps = found
-                store.retain(found + watch)
+                store.retain(found + content.all)
                 publish()
                 loadForYou()
             }
@@ -200,28 +212,55 @@ class HomeActivity : Activity(), HomeView.Host {
     private fun loadForYou() {
         // Uygulama listesi gelmeden içeriklerin sahibi bilinmez; liste gelince yeniden çağrılır.
         if (!prefs.forYou || apps.isEmpty()) {
-            setWatch(emptyList())
+            setContent(Content.EMPTY)
             return
         }
         val hidden = prefs.hidden
         val shown = apps.filter { it.pkg !in hidden }
+        val dock = prefs.dock.orEmpty()
         Work.net.execute {
-            val list = forYou.load(shown, watch)
-            Work.main.post { if (prefs.forYou) setWatch(list) }
-            for (w in list) if (w.thumb == null) {
+            val found = forYou.load(shown, dock, content.all)
+            Work.main.post { if (prefs.forYou) setContent(found) }
+            val all = found.all
+            while (true) {
+                // Üst bölümde o an görünen uygulamanın afişleri öne geçer.
+                val w = all.firstOrNull { it.thumb == null && it.app.pkg == shelfPkg } ?: all.firstOrNull { it.thumb == null } ?: break
                 forYou.prepare(w)
                 Work.main.post { view.artAnalyzed() }
             }
-            forYou.prune(list)
-            store.prune(list, true)
+            forYou.prune(all)
+            store.prune(all, true)
         }
     }
 
-    private fun setWatch(list: List<WatchEntry>) {
-        if (list == watch) return
-        watch = list
-        store.retain(apps + list)
-        view.setWatch(list)
+    private fun setContent(c: Content) {
+        if (c.row == content.row && c.shelves == content.shelves) return
+        content = c
+        store.retain(apps + c.all)
+        view.setWatch(c.row)
+        view.setShelves(c.shelves)
+    }
+
+    /** TV açılırken Wi-Fi çoğunlukla Eftv'den sonra bağlanır; o arada inemeyen afişleri yeniden ister. */
+    private fun retryPosters() {
+        Work.net.execute {
+            for (w in content.all) if (w.poster != null && !w.file.exists() && w.thumb != null) {
+                forYou.prepare(w)
+                if (!w.file.exists()) continue
+                Work.main.post { store.forget(w); view.artAnalyzed() }
+            }
+        }
+    }
+
+    /** Üst bölümde gösterilen uygulama. */
+    @Volatile private var shelfPkg = ""
+
+    override fun shelfShown(a: AppEntry) {
+        shelfPkg = a.pkg
+        if (a.pkg !in content.shelves && forYouOn() && a.pkg !in prefs.asked) {
+            prefs.asked += a.pkg
+            Work.net.execute { forYou.ask(a.pkg) }
+        }
     }
 
     private fun updateTop() {
@@ -258,13 +297,77 @@ class HomeActivity : Activity(), HomeView.Host {
 
     override fun open(i: InputEntry) {
         opening = i
-        when {
-            // Önce TV'nin kendi uygulaması: görüntü ayarları ve teletekst orada.
-            Inputs.viewers(this, i).any { start(it) } -> Unit
-            // Kanal listesi, öneriler satırıyla aynı izinle okunur.
-            i.uri == null && !ForYou.allowed(this) -> requestPermissions(arrayOf(ForYou.PERMISSION), REQUEST_CHANNELS)
-            else -> play(i)
+        val live = i.uri == null
+        routes.clear()
+        // Kullanıcının seçtiği yol, sonra TV'nin kendi uygulaması: görüntü ayarları ve teletekst orada.
+        val chosen = prefs.route(live)
+        picked = null
+        if (chosen != Inputs.OWN) {
+            chosen?.let(ComponentName::unflattenFromString)?.let { routes += Inputs.screen(it.packageName, it.className, i.uri) }
+            routes += Inputs.viewers(this, i)
         }
+        if (!live || chosen == Inputs.OWN) return nextRoute()
+        Work.io.execute {
+            val found = Inputs.liveApps(this)
+            Work.main.post { if (opening === i) { routes += found; nextRoute() } }
+        }
+    }
+
+    /** Sırada bekleyen açma yolları. TV'nin bir ekranı açılıp hemen kapanırsa sıradaki denenir. */
+    private val routes = ArrayDeque<Intent>()
+    private var trying: Intent? = null
+
+    /** Kullanıcının panelden seçtiği yol; bir süre kullanılırsa kalıcı olur. */
+    private var picked: String? = null
+    private var stoppedAt = 0L
+    private var homePressed = false
+
+    private fun nextRoute() {
+        val i = opening ?: return
+        trying = null
+        while (true) {
+            val intent = routes.removeFirstOrNull() ?: break
+            val name = intent.component!!.flattenToShortString()
+            if (!start(intent)) { prefs.note("${i.label}|$name −"); continue }
+            prefs.note("${i.label}|$name")
+            trying = intent
+            stoppedAt = 0
+            return
+        }
+        // Kanal listesi, öneriler satırıyla aynı izinle okunur.
+        if (i.uri == null && !ForYou.allowed(this)) requestPermissions(arrayOf(ForYou.PERMISSION), REQUEST_CHANNELS) else play(i)
+    }
+
+    /** Eftv yeniden önde: denenen ekran gerçekten açılmış mıydı? */
+    private fun routeReturned() {
+        if (trying == null && picked == null) { homePressed = false; return }
+        val away = if (stoppedAt == 0L) 0L else SystemClock.elapsedRealtime() - stoppedAt
+        if (trying != null && away < 1500 && !homePressed) {
+            prefs.note("${opening?.label}|${trying?.component?.flattenToShortString()} ×")
+            picked = null
+            nextRoute()
+            return
+        }
+        // Kanal adresi isteyen ekranlar her seferinde yeniden bulunur; adı tek başına yetmez.
+        val worked = picked ?: trying?.takeIf { it.data == null }?.component?.flattenToString()
+        if (away > 20_000 && worked != null) prefs.setRoute(opening?.uri == null, worked)
+        trying = null
+        picked = null
+        homePressed = false
+    }
+
+    override fun menu(i: InputEntry) {
+        opening = i
+        inputFailed(i, getString(R.string.live_ways))
+    }
+
+    private fun pick(i: InputEntry, a: ActivityInfo?) {
+        view.panel.close()
+        opening = i
+        routes.clear()
+        if (a != null) routes += Inputs.screen(a.packageName, a.name, i.uri)
+        picked = a?.let { ComponentName(it.packageName, it.name).flattenToString() } ?: Inputs.OWN
+        nextRoute()
     }
 
     private fun play(i: InputEntry) {
@@ -272,14 +375,19 @@ class HomeActivity : Activity(), HomeView.Host {
         startActivityForResult(InputActivity.intent(this, i), REQUEST_INPUT)
     }
 
-    private fun inputFailed(i: InputEntry) {
-        view.panel.push(PanelPage(i.label, getString(R.string.live_failed)) {
+    private fun inputFailed(i: InputEntry, sub: String = getString(R.string.live_failed)) {
+        Work.io.execute {
+            val found = Inputs.screens(this).take(6).map { it to it.loadLabel(packageManager).toString() }
+            Work.main.post { if (!isDestroyed && !view.panel.isOpen) showWays(i, sub, found) }
+        }
+    }
+
+    private fun showWays(i: InputEntry, sub: String, found: List<Pair<ActivityInfo, String>>) {
+        view.panel.push(PanelPage(i.label, sub) {
             buildList {
-                for (a in Inputs.tvApps(this@HomeActivity, apps)) {
-                    add(PanelRow(R.drawable.ic_tv, a.label, getString(R.string.live_with_app), app = a) { view.panel.close(); open(a) })
-                }
+                for ((a, name) in found) add(PanelRow(R.drawable.ic_tv, name, a.name.substringAfterLast('.')) { pick(i, a) })
                 add(PanelRow(R.drawable.ic_back, getString(R.string.live_with_stock), getString(R.string.live_with_stock_sub)) { view.panel.close(); openStockHome() })
-                add(PanelRow(R.drawable.ic_motion, getString(R.string.live_retry)) { view.panel.close(); play(i) })
+                add(PanelRow(R.drawable.ic_motion, getString(R.string.live_with_own)) { pick(i, null) })
                 add(PanelRow(R.drawable.ic_info, getString(R.string.set_report), getString(R.string.set_report_sub)) { openReport() })
             }
         })
@@ -287,11 +395,14 @@ class HomeActivity : Activity(), HomeView.Host {
     }
 
     private fun openReport() {
-        val entries = inputs.load()
-        view.panel.push(PanelPage(getString(R.string.set_report), null) {
-            Inputs.report(this, apps, entries).map { (name, value) -> PanelRow(R.drawable.ic_info, name, value) {} }
-        })
-        view.invalidate()
+        Work.io.execute {
+            val rows = Inputs.report(this, inputs.load()).map { (name, value) -> PanelRow(R.drawable.ic_info, name, value) {} }
+            Work.main.post {
+                if (isDestroyed || !view.panel.isOpen) return@post
+                view.panel.push(PanelPage(getString(R.string.set_report), null) { rows })
+                view.invalidate()
+            }
+        }
     }
 
     override fun open(w: WatchEntry) {
@@ -379,6 +490,7 @@ class HomeActivity : Activity(), HomeView.Host {
     private fun pin(a: AppEntry) {
         prefs.dock = prefs.dock.orEmpty() + a.pkg
         publish()
+        loadForYou()
     }
 
     private fun unpin(a: AppEntry) {
@@ -410,7 +522,7 @@ class HomeActivity : Activity(), HomeView.Host {
                 })
                 add(PanelRow(
                     R.drawable.ic_open, getString(R.string.set_foryou),
-                    getString(if (forYouOn() && watch.isEmpty()) R.string.set_foryou_empty else R.string.set_foryou_sub), if (forYouOn()) on else off,
+                    getString(if (forYouOn() && content.all.isEmpty()) R.string.set_foryou_empty else R.string.set_foryou_sub), if (forYouOn()) on else off,
                 ) { toggleForYou() })
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_ambient), getString(R.string.set_ambient_sub), if (prefs.ambient) on else off) {
                     prefs.ambient = !prefs.ambient
@@ -532,7 +644,9 @@ class HomeActivity : Activity(), HomeView.Host {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         if (request == REQUEST_INPUT) {
-            if (result == InputActivity.RESULT_FAILED) opening?.let(::inputFailed)
+            // Görüntü hiç gelmediyse bu yol kalıcı olmasın.
+            if (result != RESULT_OK) picked = null
+            if (result == InputActivity.RESULT_FAILED) opening?.let { inputFailed(it) }
             return
         }
         // Üretici launcher'ı yüksek öncelikle kayıtlıysa sistem seçimi kabul eder ama uygulamaz.

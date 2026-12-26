@@ -29,6 +29,28 @@ Buradaki adımlar **TV'de elle** yapılır. Hiçbiri henüz gerçek ONVO üzerin
 
 **2.2'de "Bu TV'nin ana ekran seçimi menüsü yok" yazarsa** ya da **2.4'ten sonra "Seçildi ama TV uygulamıyor" yazarsa** WhaleOS bu seçimi kısıtlıyor demektir. Eftv bunu zorlamaz. Hangisinin yazdığını not et; Ana Ekran tuşuna basınca Android "hangisi açılsın" diye soruyor mu, ona da bak.
 
+### Menüden olmazsa: telefonla adb
+
+Bu ONVO'da aynı yöntem daha önce başka bir ana ekran uygulamasında işe yaradı. Eftv ile henüz denenmedi.
+
+1. TV'de **USB hata ayıklama**yı aç; varsa **Ağ üzerinden hata ayıklama**yı da.
+2. Telefondaki adb uygulamasıyla TV'nin IP adresine bağlan (port 5555) ve TV'de çıkan pencereyi onayla.
+3. Shell bölümünde çalıştır:
+
+   ```sh
+   cmd package set-home-activity tv.dalga.launcher/.Home
+   ```
+
+   `Success` yazmalı.
+4. Sonucu kontrol et:
+
+   ```sh
+   cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+   ```
+
+   Son satır `tv.dalga.launcher/.Home` ise HOME tuşu Eftv'yi açar.
+5. İşin bitince hata ayıklamayı kapat.
+
 ## 3. Kumanda
 
 Her satırı önce **Eftv ana ekranındayken**, sonra **bir uygulamanın içindeyken**, sonra **bekleme ekranı (büyük saat) açıkken** dene.

@@ -1,0 +1,399 @@
+package tv.dalga.launcher
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Activity
+import android.app.role.RoleManager
+import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.LauncherApps
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.UserHandle
+import android.provider.Settings
+import android.text.format.DateFormat
+import android.text.format.DateUtils
+import android.view.View
+import android.view.accessibility.AccessibilityManager
+import java.util.Date
+import java.util.Locale
+
+class HomeActivity : Activity(), HomeView.Host {
+    private lateinit var prefs: Prefs
+    private lateinit var repo: AppRepository
+    private lateinit var store: ArtStore
+    private lateinit var view: HomeView
+    private lateinit var inputs: Inputs
+    private lateinit var network: NetworkWatch
+    private lateinit var launcherApps: LauncherApps
+
+    /** Kurulu olanların tümü; gizliler dahil. */
+    private var apps = emptyList<AppEntry>()
+
+    private val ticker = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = updateClock()
+    }
+
+    private val packages = object : LauncherApps.Callback() {
+        override fun onPackageAdded(p: String, u: UserHandle) = rescan()
+        override fun onPackageChanged(p: String, u: UserHandle) = rescan()
+        override fun onPackageRemoved(p: String, u: UserHandle) = rescan()
+        override fun onPackagesAvailable(p: Array<out String>, u: UserHandle, r: Boolean) = rescan()
+        override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = rescan()
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        prefs = Prefs(this)
+        val renderer = ArtRenderer(this, resources.getFont(R.font.body_bold))
+        repo = AppRepository(applicationContext, renderer)
+        store = ArtStore(this, renderer)
+        view = HomeView(this, store, this).apply {
+            palette = prefs.palette
+            motion = prefs.motion
+        }
+        setContentView(view)
+        view.requestFocus()
+        @Suppress("DEPRECATION")
+        view.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        // Sahne opak; ilk kareden sonra pencere zemini her karede boşuna boyanmasın.
+        view.post { window.setBackgroundDrawable(null) }
+
+        updateTop()
+        apps = repo.loadSnapshot()
+        if (apps.isNotEmpty()) publish()
+
+        inputs = Inputs(this) { loadInputs() }
+        network = NetworkWatch(this) { view.setNetworkIcon(it) }
+        launcherApps = getSystemService(LauncherApps::class.java)
+        launcherApps.registerCallback(packages, Work.main)
+        rescan()
+    }
+
+    override fun onDestroy() {
+        launcherApps.unregisterCallback(packages)
+        super.onDestroy()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        registerReceiver(ticker, IntentFilter(Intent.ACTION_TIME_TICK).apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        })
+        updateClock()
+        network.start()
+        inputs.start()
+        loadInputs()
+    }
+
+    override fun onStop() {
+        unregisterReceiver(ticker)
+        network.stop()
+        inputs.stop()
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        view.speak = getSystemService(AccessibilityManager::class.java)
+            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).isNotEmpty()
+        view.resumeScene()
+        // Sistem ayarlarından dönülmüş olabilir.
+        view.panel.refresh()
+        view.invalidate()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        view.goHome()
+    }
+
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        // Dil değişmişse adlar ve metinler yeniden okunsun.
+        if (c.locales[0] != locale) recreate()
+    }
+
+    private val locale: Locale by lazy { Locale.getDefault() }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        @Suppress("DEPRECATION")
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> view.trimMemory(true)
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> view.trimMemory(false)
+            level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> view.trimMemory(false)
+        }
+    }
+
+    // ---- Veri ----
+
+    private var scanning = false
+    private var scanAgain = false
+
+    private fun rescan() {
+        // Toplu güncellemede her paket için ayrı tarama yapma.
+        if (scanning) { scanAgain = true; return }
+        scanning = true
+        val known = apps
+        Work.io.execute {
+            val found = repo.scan(known)
+            val same = found.size == known.size && found.indices.all { found[it] === known[it] }
+            if (!same) Work.main.post {
+                apps = found
+                store.retain(found)
+                publish()
+            }
+            val changed = repo.analyze(found) { Work.main.post { view.artAnalyzed() } }
+            if (!same || changed) {
+                repo.saveSnapshot(found)
+                store.prune(found)
+            }
+            Work.main.post {
+                scanning = false
+                if (scanAgain) { scanAgain = false; rescan() }
+            }
+        }
+    }
+
+    private fun publish() {
+        val hidden = prefs.hidden
+        val visible = apps.filter { it.pkg !in hidden }
+        val order = prefs.dock ?: AppRepository.defaultDock(visible).also { if (it.isNotEmpty()) prefs.dock = it }
+        val byPkg = visible.associateBy { it.pkg }
+        view.setApps(order.mapNotNull { byPkg[it] }, visible)
+    }
+
+    private fun loadInputs() = Work.io.execute {
+        val list = inputs.load()
+        Work.main.post { view.setInputs(list) }
+    }
+
+    private fun updateTop() {
+        val items = ArrayList<Pair<Int, String>>()
+        if (Device.searchIntent(this) != null) items += HomeView.TOP_SEARCH to getString(R.string.top_search)
+        items += HomeView.TOP_CLEAN to getString(R.string.top_clean)
+        items += HomeView.TOP_NETWORK to getString(R.string.top_network)
+        items += HomeView.TOP_SETTINGS to getString(R.string.top_settings)
+        view.setTop(items)
+    }
+
+    private fun updateClock() {
+        val now = Date()
+        val pattern = DateFormat.getBestDateTimePattern(locale, "dMMMMEEEE")
+        view.setClock(DateFormat.getTimeFormat(this).format(now), DateFormat.format(pattern, now).toString())
+    }
+
+    // ---- HomeView.Host ----
+
+    override fun open(a: AppEntry) {
+        prefs.markOpened(a.pkg, System.currentTimeMillis())
+        if (prefs.cleanOnLaunch) {
+            val list = apps
+            Work.io.execute { Device.freeMemory(applicationContext, list, a.pkg) }
+        }
+        if (!start(AppRepository.launchIntent(a))) {
+            view.launchFailed()
+            view.flash(getString(R.string.msg_cannot_open, a.label))
+            rescan()
+        }
+    }
+
+    override fun open(i: InputEntry) {
+        if (!start(Intent(i.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) view.flash(getString(R.string.msg_cannot_open, i.label))
+    }
+
+    override fun lastOpened(a: AppEntry): String? {
+        val t = prefs.lastOpened(a.pkg)
+        if (t == 0L) return null
+        return DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    }
+
+    override fun dockReordered(order: List<AppEntry>) {
+        // Şu an kurulu olmayan (ör. güncellenen) sabitlenmiş uygulamalar listeden düşmesin.
+        val shown = order.map { it.pkg }
+        prefs.dock = shown + prefs.dock.orEmpty().filter { it !in shown }
+    }
+
+    override fun top(id: Int) {
+        when (id) {
+            HomeView.TOP_SEARCH -> Device.searchIntent(this)?.let(::start)
+            HomeView.TOP_CLEAN -> clean()
+            HomeView.TOP_NETWORK -> openNetwork()
+            HomeView.TOP_SETTINGS -> openSettings()
+        }
+    }
+
+    override fun addToDock() {
+        val pick = { apps.filter { it.pkg !in prefs.dock.orEmpty() && it.pkg !in prefs.hidden } }
+        if (pick().isEmpty()) {
+            view.flash(getString(R.string.msg_dock_empty))
+            return
+        }
+        view.panel.push(PanelPage(getString(R.string.add_app), null) {
+            pick().map { a -> PanelRow(0, a.label, app = a) { pin(a); view.panel.close() } }
+        })
+        view.invalidate()
+    }
+
+    override fun menu(a: AppEntry) {
+        view.panel.push(PanelPage(a.label, null, a) {
+            val pinned = a.pkg in prefs.dock.orEmpty()
+            buildList {
+                add(PanelRow(R.drawable.ic_open, getString(R.string.menu_open)) { view.panel.close(); open(a) })
+                if (pinned) {
+                    add(PanelRow(R.drawable.ic_move, getString(R.string.menu_move)) { view.panel.close(); view.startMove(a) })
+                    add(PanelRow(R.drawable.ic_pin, getString(R.string.menu_unpin)) { unpin(a); view.panel.close() })
+                } else {
+                    add(PanelRow(R.drawable.ic_pin, getString(R.string.menu_pin)) { pin(a); view.panel.close() })
+                }
+                add(PanelRow(R.drawable.ic_hide, getString(R.string.menu_hide), getString(R.string.menu_hide_sub)) {
+                    prefs.hidden = prefs.hidden + a.pkg
+                    view.panel.close()
+                    publish()
+                })
+                add(PanelRow(R.drawable.ic_info, getString(R.string.menu_info)) {
+                    settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", a.pkg, null))
+                })
+                if (!a.system) add(PanelRow(R.drawable.ic_delete, getString(R.string.menu_uninstall)) {
+                    view.panel.close()
+                    @Suppress("DEPRECATION")
+                    start(Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.fromParts("package", a.pkg, null)))
+                })
+            }
+        })
+    }
+
+    private fun pin(a: AppEntry) {
+        prefs.dock = prefs.dock.orEmpty() + a.pkg
+        publish()
+    }
+
+    private fun unpin(a: AppEntry) {
+        prefs.dock = prefs.dock.orEmpty() - a.pkg
+        publish()
+    }
+
+    // ---- Ayarlar ----
+
+    private fun openSettings() {
+        view.panel.push(PanelPage(getString(R.string.top_settings), null) {
+            val mem = Device.memory(this)
+            val on = getString(R.string.on)
+            val off = getString(R.string.off)
+            val isHome = Device.isDefaultHome(this)
+            buildList {
+                add(PanelRow(R.drawable.ic_theme, getString(R.string.set_theme), value = getString(prefs.palette.nameRes)) { openThemes() })
+                add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv), getString(R.string.set_tv_sub)) { settings(Settings.ACTION_SETTINGS) })
+                add(PanelRow(R.drawable.ic_wifi, getString(R.string.set_network)) { openNetwork() })
+                add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean), getString(R.string.set_clean_sub, mem.freeMb, mem.totalMb)) { clean() })
+                add(PanelRow(R.drawable.ic_open, getString(R.string.set_clean_launch), getString(R.string.set_clean_launch_sub), if (prefs.cleanOnLaunch) on else off) {
+                    prefs.cleanOnLaunch = !prefs.cleanOnLaunch
+                    view.panel.refresh()
+                })
+                add(PanelRow(R.drawable.ic_motion, getString(R.string.set_motion), getString(R.string.set_motion_sub), if (prefs.motion) on else off) {
+                    prefs.motion = !prefs.motion
+                    view.motion = prefs.motion
+                    view.panel.refresh()
+                })
+                add(PanelRow(R.drawable.ic_hide, getString(R.string.set_hidden), value = prefs.hidden.size.toString()) { openHidden() })
+                add(
+                    if (isHome) PanelRow(R.drawable.ic_pin, getString(R.string.set_default_on), enabled = false) {}
+                    else PanelRow(R.drawable.ic_pin, getString(R.string.set_default)) { requestHome() },
+                )
+                add(PanelRow(R.drawable.ic_shield, getString(R.string.set_guard), getString(R.string.set_guard_sub), if (Device.isGuardOn(this@HomeActivity)) on else off) {
+                    settings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                })
+                add(PanelRow(R.drawable.ic_back, getString(R.string.set_stock)) { openStockHome() })
+                add(PanelRow(R.drawable.ic_info, getString(R.string.set_about, BuildConfig.VERSION_NAME), enabled = false) {})
+            }
+        })
+        view.invalidate()
+    }
+
+    private fun openThemes() = view.panel.push(PanelPage(getString(R.string.set_theme), null) {
+        Palette.all.map { p ->
+            PanelRow(0, getString(p.nameRes), value = if (p.id == prefs.palette.id) "•" else null, swatch = p) {
+                prefs.palette = p
+                view.palette = p
+                view.panel.refresh()
+            }
+        }
+    })
+
+    private fun openHidden() {
+        if (prefs.hidden.isEmpty()) {
+            view.flash(getString(R.string.set_hidden_none))
+            return
+        }
+        view.panel.push(PanelPage(getString(R.string.set_hidden), getString(R.string.set_hidden_sub)) {
+            apps.filter { it.pkg in prefs.hidden }.map { a ->
+                PanelRow(0, a.label, app = a) {
+                    prefs.hidden = prefs.hidden - a.pkg
+                    publish()
+                    if (apps.any { it.pkg in prefs.hidden }) view.panel.refresh() else view.panel.pop()
+                }
+            }
+        })
+    }
+
+    private fun clean() {
+        val before = Device.memory(this).freeMb
+        val list = apps
+        Work.io.execute {
+            Device.freeMemory(applicationContext, list)
+            // Süreçlerin kapanıp belleğin geri dönmesi için kısa bir süre.
+            Work.main.postDelayed({
+                val freed = Device.memory(this).freeMb - before
+                view.flash(if (freed > 5) getString(R.string.msg_cleaned, freed) else getString(R.string.msg_clean_none))
+                view.panel.refresh()
+            }, 900)
+        }
+    }
+
+    private fun openNetwork() {
+        if (!start(Intent(Settings.ACTION_WIFI_SETTINGS))) settings(Settings.ACTION_WIRELESS_SETTINGS)
+    }
+
+    private fun requestHome() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val roles = getSystemService(RoleManager::class.java)
+            if (roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+                try {
+                    startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), 1)
+                    return
+                } catch (e: Exception) {
+                    // TV yazılımında rol ekranı çıkarılmış olabilir; ayar ekranını dene.
+                }
+            }
+        }
+        if (!start(Intent(Settings.ACTION_HOME_SETTINGS))) view.flash(getString(R.string.msg_no_home_setting))
+    }
+
+    private fun openStockHome() {
+        val home = AppRepository.otherHomes(this).firstOrNull()
+        HomeGuardService.allowStockHome()
+        if (home == null || !start(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClassName(home.packageName, home.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
+            view.flash(getString(R.string.msg_no_stock))
+        }
+    }
+
+    private fun settings(action: String, data: Uri? = null) {
+        if (!start(Intent(action, data))) view.flash(getString(R.string.msg_no_settings))
+    }
+
+    private fun start(i: Intent): Boolean = try {
+        startActivity(i)
+        true
+    } catch (e: Exception) {
+        // ActivityNotFound, ya da dışa açık olmayan ekran için SecurityException.
+        false
+    }
+}

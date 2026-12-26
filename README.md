@@ -1,1 +1,83 @@
-# tv-launcher
+# Dalga
+
+1 GB RAM'li Android TV'ler (Onvo / Whale OS gibi) için ana ekran uygulaması. TV'nin ağır arayüzünün yerine geçer.
+
+![Ana ekran](docs/ana-ekran.webp)
+
+| Tüm uygulamalar | Uygulama menüsü |
+|---|---|
+| ![Tüm uygulamalar](docs/uygulamalar.webp) | ![Uygulama menüsü](docs/menu.webp) |
+
+Görüntüler projenin kendi çizim koduyla, örnek uygulamalarla üretildi.
+
+## Neler var
+
+- **Ana ekran sırası:** Odaklanan kutu genişler, uygulamanın TV afişi ya da adı görünür. Arka plandaki ışık ve dalgalar o uygulamanın renklerini alır.
+- **Girişler:** Canlı TV ve HDMI girişleri. TV bunları Android'e bildirmiyorsa satır hiç görünmez.
+- **Tüm uygulamalar:** TV ve telefon uygulamaları tek ızgarada.
+- **Uygulama menüsü:** Tamam tuşunu basılı tut. Taşı, ana ekrana ekle veya kaldır, gizle, uygulamayı kaldır.
+- **Ayarlar:** Dört tema (Derin, Kor, Yosun, Gece), bellek temizleme, animasyonları kapatma.
+- Türkçe ve İngilizce.
+
+## Kurulum
+
+Bilgisayarda [adb](https://developer.android.com/tools/releases/platform-tools) kurulu olmalı, TV ile bilgisayar aynı ağda olmalı.
+
+1. TV'de **Ayarlar > Hakkında** bölümünde **Yapı numarası**na 7 kez bas. Açılan **Geliştirici seçenekleri**nde **USB hata ayıklama** ya da **Ağ üzerinden hata ayıklama**yı aç. Menü adları modele göre değişebilir.
+2. TV'nin IP adresine **Ayarlar > Ağ** bölümünden bak.
+3. Bilgisayarda çalıştır:
+
+   ```sh
+   scripts/kur.sh 192.168.1.50 dalga.apk      # Linux, macOS
+   scripts\kur.bat 192.168.1.50 dalga.apk     # Windows
+   ```
+
+4. TV'de çıkan izin penceresini onayla.
+
+Betik uygulamayı kurar, önceden makine koduna derler ve varsayılan ana ekran yapar.
+
+### Ana Ekran tuşu hâlâ TV'nin arayüzünü açıyorsa
+
+Bazı TV'ler bu tuşu doğrudan kendi arayüzüne bağlar. **Ana ekran koruması** bunu yakalayıp Dalga'yı açar:
+
+```sh
+scripts/kur.sh 192.168.1.50 dalga.apk --koruma
+```
+
+Windows'ta ya da ADB olmadan: Dalga'da **Ayarlar > Ana ekran koruması**, açılan erişilebilirlik ekranında **Dalga ana ekran koruması**nı aç. Servis yalnızca TV'nin ana ekranının açılıp açılmadığına bakar, ekran içeriğini okumaz.
+
+### Geri dönmek
+
+TV'nin arayüzüne bir kez bakmak için **Ayarlar > TV'nin kendi arayüzünü aç**. Tamamen geri dönmek için:
+
+```sh
+adb uninstall tv.dalga.launcher
+```
+
+TV'nin kendi arayüzü silinmediği için kaldırınca otomatik geri gelir. `pm disable` ile onu kapatmanı önermem: Dalga açılmazsa TV ana ekransız kalır.
+
+## Derleme
+
+Android SDK 35 ve JDK 17 veya üstü gerekir.
+
+```sh
+./gradlew :app:assembleRelease      # app/build/outputs/apk/release/app-release.apk
+./gradlew :app:testDebugUnitTest    # testler; ekran görüntüleri app/build/shots altına yazılır
+```
+
+`release` sürümü debug anahtarıyla imzalanır. Başka bir bilgisayarda derlenen APK'nın imzası farklı olur ve eskisinin üstüne kurulmaz; önce eskisini kaldır ya da `app/build.gradle.kts` içinde kendi anahtarını tanımla.
+
+## Neden akıcı
+
+| Karar | Kazanç |
+|---|---|
+| Compose, Leanback, AndroidX, Glide yok | APK yaklaşık 150 KB, az sınıf yüklenir |
+| Bütün ekran tek `View` ([HomeView](app/src/main/java/tv/dalga/launcher/HomeView.kt)) | Layout ve inflate maliyeti yok, çizimde bellek ayrılmaz |
+| Blur, ışık ve dalgalar 384x216'lık tek görsele işlenir ([Backdrop](app/src/main/java/tv/dalga/launcher/Backdrop.kt)) | GPU arka plan için tek doku çizer |
+| Kartlar hazır boyutta diske yazılır, bellekte en çok 14 MB ([Art](app/src/main/java/tv/dalga/launcher/Art.kt)) | İkonlar her açılışta paketlerden okunmaz |
+| Uygulama listesi diskten gelir, tarama arkadan yapılır | İlk karede dolu ekran |
+| Ekran durağanken kare çizilmez | Boştayken işlemci ve GPU kullanılmaz |
+
+## Lisanslar
+
+Yazı tipleri [Bricolage Grotesque](licenses/BricolageGrotesque-OFL.txt) ve [Instrument Sans](licenses/InstrumentSans-OFL.txt), SIL Open Font License 1.1 ile dağıtılır.

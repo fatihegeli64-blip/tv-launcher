@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dalga</string>
+
+    <string name="top_search">Ara</string>
+    <string name="top_clean">Belleği temizle</string>
+    <string name="top_network">Ağ</string>
+    <string name="top_settings">Ayarlar</string>
+
+    <string name="all_apps">Tüm uygulamalar</string>
+    <string name="add_app">Uygulama ekle</string>
+    <string name="add_app_sub">Ana ekrana koymak istediğin uygulamayı seç</string>
+    <string name="hold_for_options">Seçenekler için Tamam tuşunu basılı tut</string>
+    <string name="last_opened">Son açılış: %s</string>
+    <string name="opening">Açılıyor…</string>
+    <string name="moving">Sol ve sağ ile taşı, Tamam ile bırak</string>
+
+    <string name="input_live">Canlı TV</string>
+    <string name="input_connected">Cihaz bağlı</string>
+    <string name="input_standby">Bağlı cihaz beklemede</string>
+    <string name="input_disconnected">Bağlı cihaz yok</string>
+    <string name="input_live_sub">Kanallara geç</string>
+
+    <string name="menu_open">Aç</string>
+    <string name="menu_pin">Ana ekrana ekle</string>
+    <string name="menu_unpin">Ana ekrandan kaldır</string>
+    <string name="menu_move">Yerini değiştir</string>
+    <string name="menu_hide">Gizle</string>
+    <string name="menu_hide_sub">Ayarlar, Gizli uygulamalar bölümünden geri gelir</string>
+    <string name="menu_info">Uygulama bilgisi</string>
+    <string name="menu_uninstall">Uygulamayı kaldır</string>
+
+    <string name="set_theme">Tema</string>
+    <string name="set_tv">TV ayarları</string>
+    <string name="set_tv_sub">Görüntü, ses, hesaplar</string>
+    <string name="set_network">Ağ ayarları</string>
+    <string name="set_clean">Belleği temizle</string>
+    <string name="set_clean_sub">Boşta: %1$d MB, toplam: %2$d MB</string>
+    <string name="set_clean_launch">Uygulama açarken temizle</string>
+    <string name="set_clean_launch_sub">Açılan uygulamaya daha çok bellek kalır</string>
+    <string name="set_motion">Animasyonlar</string>
+    <string name="set_motion_sub">Kapatırsan geçişler anında olur</string>
+    <string name="set_hidden">Gizli uygulamalar</string>
+    <string name="set_hidden_none">Gizli uygulama yok</string>
+    <string name="set_hidden_sub">Geri getirmek için seç</string>
+    <string name="set_default">Varsayılan ana ekran yap</string>
+    <string name="set_default_on">Dalga varsayılan ana ekran</string>
+    <string name="set_guard">Ana ekran koruması</string>
+    <string name="set_guard_sub">TV kendi arayüzünü açarsa Dalga\'ya döner</string>
+    <string name="set_stock">TV\'nin kendi arayüzünü aç</string>
+    <string name="set_about">Sürüm %s</string>
+    <string name="on">Açık</string>
+    <string name="off">Kapalı</string>
+
+    <string name="theme_deep">Derin</string>
+    <string name="theme_ember">Kor</string>
+    <string name="theme_moss">Yosun</string>
+    <string name="theme_night">Gece</string>
+
+    <string name="msg_cleaned">%d MB bellek boşaltıldı</string>
+    <string name="msg_clean_none">Bellek zaten temiz</string>
+    <string name="msg_cannot_open">%s açılamadı</string>
+    <string name="msg_no_home_setting">Bu TV ana ekran seçimini menüden sunmuyor. README\'deki ADB komutunu kullan.</string>
+    <string name="msg_no_settings">Bu ayar ekranı TV\'de bulunamadı</string>
+    <string name="msg_no_stock">TV\'nin kendi arayüzü bulunamadı</string>
+    <string name="msg_dock_empty">Eklenecek başka uygulama yok</string>
+
+    <string name="guard_label">Dalga ana ekran koruması</string>
+    <string name="guard_description">Ana ekran tuşuna basıldığında TV\'nin kendi arayüzü yerine Dalga\'yı açar. Yalnızca TV\'nin ana ekranının açılıp açılmadığına bakar; ekran içeriğini okumaz.</string>
+</resources>

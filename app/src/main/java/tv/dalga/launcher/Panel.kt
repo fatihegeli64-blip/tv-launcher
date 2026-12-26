@@ -3,6 +3,7 @@ package tv.dalga.launcher
 import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.text.TextPaint
 import android.text.TextUtils
@@ -54,6 +55,7 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
     val open = Spring(0f, 22f)
     private val scroll = Spring(0f, 22f, 0.2f)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x24FFFFFF }
 
     /** Kapanış animasyonu bitene kadar çizilecek son sayfa. */
     private var last: PanelPage? = null
@@ -115,7 +117,7 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
     }
 
     private fun targetScroll(p: PanelPage): Float {
-        val visible = 540f - TOP - 24f
+        val visible = 540f - TOP - INSET - 14f
         val max = (p.rows.size * ROW - visible).coerceAtLeast(0f)
         return (p.index * ROW - visible / 2 + ROW / 2).coerceIn(0f, max)
     }
@@ -126,25 +128,30 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
         return scroll.step(dt) or a
     }
 
-    fun draw(c: Canvas, u: Float, w: Float, h: Float, pal: Palette) {
+    fun draw(c: Canvas, u: Float, w: Float, h: Float, pal: Palette, backdrop: Backdrop, at: RectF) {
         val t = open.value
         val p = page ?: last ?: return
         if (t <= 0.002f) return
         fill.color = 0xFF000000.toInt()
-        fill.alpha = (t * 150).toInt().coerceIn(0, 255)
+        fill.alpha = (t * 128).toInt().coerceIn(0, 255)
         c.drawRect(0f, 0f, w, h, fill)
 
         c.save()
-        c.translate((960f - (960f - LEFT) * t) * u, 0f)
+        val tx = (960f - (960f - LEFT) * t) * u
+        c.translate(tx, 0f)
         val pw = (960f - LEFT) * u
+        val edge = pw - INSET * u
+        backdrop.glass(at, tx, 0f)?.let { c.drawRoundRect(0f, INSET * u, edge, h - INSET * u, RADIUS * u, RADIUS * u, it) }
         fill.color = pal.panel
-        // Yay hedefi hafifçe aşarsa sağda boşluk kalmasın diye biraz geniş çizilir.
-        c.drawRect(0f, 0f, pw + 40 * u, h, fill)
+        fill.alpha = 208
+        c.drawRoundRect(0f, INSET * u, edge, h - INSET * u, RADIUS * u, RADIUS * u, fill)
+        line.strokeWidth = u
+        c.drawRoundRect(u / 2, (INSET + .5f) * u, edge - u / 2, h - (INSET + .5f) * u, RADIUS * u, RADIUS * u, line)
 
-        val right = pw - 28 * u
-        // Satırlar başlığın altından kayar.
+        val right = edge - 26 * u
+        // Satırlar başlığın altından kayar, panelin yuvarlak köşesine taşmaz.
         c.save()
-        c.clipRect(0f, (TOP - 8) * u, pw, h)
+        c.clipRect(0f, (TOP - 6) * u, edge, h - (INSET + 8) * u)
         for (i in p.rows.indices) {
             val y = (TOP + i * ROW - scroll.value) * u
             if (y > h || y < (TOP - ROW - 8) * u) continue
@@ -156,7 +163,7 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
         p.app?.let { a ->
             val s = 40 * u
             c.save()
-            c.translate(x, 34 * u)
+            c.translate(x, 42 * u)
             val art = art.get(a, ArtStore.Kind.TILE)
             if (art != null) {
                 art.shown = 1f
@@ -172,11 +179,11 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
         }
         title.textSize = 24 * u
         title.color = pal.text
-        text(c, p.title, x, (if (p.sub == null) 62 else 53) * u, right, title)
+        text(c, p.title, x, (if (p.sub == null) 70 else 61) * u, right, title)
         p.sub?.let {
             body.textSize = 12 * u
             body.color = pal.muted
-            text(c, it, x, 71 * u, right, body)
+            text(c, it, x, 79 * u, right, body)
         }
         c.restore()
     }
@@ -185,7 +192,7 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
         val cy = y + ROW / 2 * u
         if (focused) {
             fill.color = pal.focus
-            c.drawRoundRect(16 * u, y + 2 * u, right + 12 * u, y + (ROW - 2) * u, 12 * u, 12 * u, fill)
+            c.drawRoundRect(12 * u, y + 1 * u, right + 14 * u, y + (ROW - 1) * u, 15 * u, 15 * u, fill)
         }
         val ink = if (focused) pal.onFocus else pal.text
         val soft = if (focused) ArtRenderer.mix(pal.onFocus, pal.focus, 0.28f) else pal.muted
@@ -244,8 +251,11 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
     }
 
     private companion object {
-        const val LEFT = 596f
-        const val TOP = 96f
+        /** Panel ekran kenarından ayrık durur. */
+        const val INSET = 18f
+        const val RADIUS = 28f
+        const val LEFT = 590f
+        const val TOP = 104f
         const val ROW = 48f
     }
 }

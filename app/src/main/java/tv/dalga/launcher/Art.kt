@@ -15,6 +15,7 @@ import android.graphics.PorterDuff
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.text.TextPaint
@@ -24,12 +25,12 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Ekrana hazır bir kart. Köşe yuvarlama shader ile yapılır, ayrıca kırpma katmanı gerekmez. */
-class Art(@JvmField val bitmap: Bitmap) {
+class Art(@JvmField val bitmap: Bitmap, bytesPerPixel: Int) {
     private val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     private val matrix = Matrix()
     private var fitW = 0f
     private var fitH = 0f
-    val bytes = bitmap.width * bitmap.height * 4
+    val bytes = bitmap.width * bitmap.height * bytesPerPixel
 
     @JvmField val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = this@Art.shader }
 
@@ -71,10 +72,16 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
     }
 
     /** Baskın rengi ve arka plan ışığı için küçük görseli çıkarır. Bozuk ikonlu uygulama varsayılan rengi alır. */
-    fun analyze(a: AppEntry) {
-        val n = AppEntry.THUMB
+    fun analyze(a: Artwork) {
+        val n = Artwork.THUMB
         try {
-            icon(a)?.let { analyze(a, it, n) }
+            when (a) {
+                is AppEntry -> icon(a)?.let { analyze(a, it, n) }
+                is WatchEntry -> poster(a, 48)?.let {
+                    analyze(a, BitmapDrawable(ctx.resources, it), n)
+                    it.recycle()
+                }
+            }
         } catch (e: Exception) {
             // Başka bir uygulamanın hatalı çizimi ana ekranı düşürmemeli.
         } catch (e: OutOfMemoryError) {
@@ -83,7 +90,7 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
         if (a.thumb == null) a.thumb = IntArray(n * n) { a.color }
     }
 
-    private fun analyze(a: AppEntry, icon: Drawable, n: Int) {
+    private fun analyze(a: Artwork, icon: Drawable, n: Int) {
         val probe = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
         drawFull(icon, Canvas(probe), 48f, 48f)
         val px = IntArray(48 * 48)
@@ -111,8 +118,50 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
         return b
     }
 
+    /** İndirilmiş afişi en fazla gereken boyutta açar. */
+    private fun poster(w: WatchEntry, minWidth: Int): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(w.file.path, o)
+        if (o.outWidth <= 0) return null
+        o.inSampleSize = 1
+        while (o.outWidth / (o.inSampleSize * 2) >= minWidth) o.inSampleSize *= 2
+        o.inJustDecodeBounds = false
+        return BitmapFactory.decodeFile(w.file.path, o)
+    }
+
+    /** İçerik kartı: yatay afiş kenardan kenara; dikey afiş ya da afişsiz içerik başlığıyla birlikte. */
+    private fun content(a: WatchEntry, w: Int, h: Int): Bitmap {
+        // Afişte saydamlık yok; 16 bit renk bellekte yarı yer tutar.
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+        val c = Canvas(b)
+        val fw = w.toFloat()
+        val fh = h.toFloat()
+        plate(c, a.color, fw, fh)
+        val p = poster(a, w)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+        if (p != null && p.width > p.height * 1.2f) {
+            val s = max(fw / p.width, fh / p.height)
+            c.drawBitmap(p, Matrix().apply { setScale(s, s); postTranslate((fw - p.width * s) / 2, (fh - p.height * s) / 2) }, paint)
+        } else {
+            var x = fw * 0.07f
+            if (p != null) {
+                val s = fh / p.height
+                c.drawBitmap(p, Matrix().apply { setScale(s, s) }, paint)
+                x += p.width * s
+            }
+            label(c, a.title, x, fh / 2, fw * 0.95f, fh * 0.14f, inkOn(a.color))
+        }
+        p?.recycle()
+        return b
+    }
+
+    fun card(a: Artwork, w: Int, h: Int): Bitmap = when (a) {
+        is WatchEntry -> content(a, w, h)
+        else -> card(a as AppEntry, w, h)
+    }
+
     /** 16:9 kart: uygulamanın TV afişi varsa o, yoksa renk zemini üstünde ikon ve ad. */
-    fun card(a: AppEntry, w: Int, h: Int): Bitmap {
+    private fun card(a: AppEntry, w: Int, h: Int): Bitmap {
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         val fw = w.toFloat()
@@ -269,7 +318,7 @@ class ArtStore(
     enum class Kind { TILE, CARD }
 
     private val dir = File(ctx.cacheDir, "art").apply { mkdirs() }
-    private val loaded = ArrayList<AppEntry>()
+    private val loaded = ArrayList<Artwork>()
     private var tick = 0L
     private var tileSize = 0
     private var cardW = 0
@@ -279,7 +328,9 @@ class ArtStore(
         private set
 
     /** Kart boyutları ekran çözünürlüğüne göre verilir; ekrandan büyük doku tutulmaz. */
-    fun configure(tile: Int, w: Int, h: Int) {
+    fun configure(tile: Int, width: Int, h: Int) {
+        // 16 bit görselin satırı 4 bayta tamamlanmazsa bazı GPU sürücüleri satırları kaydırıp kartı eğik çizer.
+        val w = width + (width and 1)
         if (tile == tileSize && w == cardW && h == cardH) return
         tileSize = tile
         cardW = w
@@ -291,7 +342,7 @@ class ArtStore(
      * Hazırsa kartı döndürür; değilse arka planda hazırlatıp null döndürür. Her karede çağrılır,
      * hazır kart için bellek ayırmaz.
      */
-    fun get(a: AppEntry, kind: Kind): Art? {
+    fun get(a: Artwork, kind: Kind): Art? {
         val art = if (kind == Kind.TILE) a.tile else a.card
         if (art != null) {
             art.used = ++tick
@@ -309,7 +360,7 @@ class ArtStore(
                 if (bitmap == null) return@post
                 a.pending = a.pending and bit.inv()
                 if (size == tileSize) {
-                    put(a, kind, Art(bitmap))
+                    put(a, kind, Art(bitmap, if (a is WatchEntry) 2 else 4))
                     onReady()
                 }
             }
@@ -317,7 +368,7 @@ class ArtStore(
         return null
     }
 
-    private fun put(a: AppEntry, kind: Kind, art: Art) {
+    private fun put(a: Artwork, kind: Kind, art: Art) {
         art.used = ++tick
         if (kind == Kind.TILE) a.tile = art else a.card = art
         if (a !in loaded) loaded.add(a)
@@ -328,7 +379,7 @@ class ArtStore(
     /** En uzun süredir çizilmeyen kartları, toplam [max] bayta inene kadar bırakır. */
     fun trim(max: Int) {
         while (memoryBytes > max) {
-            var victim: AppEntry? = null
+            var victim: Artwork? = null
             var tile = false
             var oldest = Long.MAX_VALUE
             for (a in loaded) {
@@ -340,27 +391,31 @@ class ArtStore(
         }
     }
 
-    private fun drop(a: AppEntry, tile: Boolean) {
+    private fun drop(a: Artwork, tile: Boolean) {
         memoryBytes -= (if (tile) a.tile else a.card)?.bytes ?: 0
         if (tile) a.tile = null else a.card = null
         if (a.tile == null && a.card == null) loaded.remove(a)
     }
 
-    /** Listeden çıkan uygulamaların kartlarını bellekten bırakır. */
-    fun retain(apps: List<AppEntry>) {
-        val alive = apps.toHashSet()
+    /** Artık gösterilmeyenlerin kartlarını bellekten bırakır. */
+    fun retain(shown: Collection<Artwork>) {
+        val alive = shown.toHashSet()
         for (a in loaded.filter { it !in alive }) {
             drop(a, true)
             drop(a, false)
         }
     }
 
-    private fun load(a: AppEntry, kind: Kind): Bitmap? {
+    private fun load(a: Artwork, kind: Kind): Bitmap? {
         val size = if (kind == Kind.TILE) "t$tileSize" else "c$cardW"
-        val file = File(dir, "${prefix(a)}-$size")
-        val soft = BitmapFactory.decodeFile(file.path) ?: run {
-            val b = if (kind == Kind.TILE) renderer.tile(a, tileSize) else renderer.card(a, cardW, cardH)
-            store(b, file)
+        val file = File(dir, "${a.artKey}-$size")
+        val options = BitmapFactory.Options()
+        if (a is WatchEntry) options.inPreferredConfig = Bitmap.Config.RGB_565
+        val soft = BitmapFactory.decodeFile(file.path, options) ?: run {
+            // İçeriklerin kare kutusu yoktur, yalnızca uygulamaların.
+            val b = if (kind == Kind.TILE) renderer.tile(a as AppEntry, tileSize) else renderer.card(a, cardW, cardH)
+            // Afişi henüz inmemiş kart geçicidir, diske yazılmaz.
+            if (a !is WatchEntry || a.file.exists()) store(b, file)
             b
         }
         if (!hardware) return soft
@@ -368,8 +423,6 @@ class ArtStore(
         soft.recycle()
         return hard
     }
-
-    private fun prefix(a: AppEntry) = "${a.pkg}-${Integer.toHexString(a.stamp)}"
 
     private fun store(b: Bitmap, file: File) {
         try {
@@ -383,13 +436,15 @@ class ArtStore(
         }
     }
 
-    /** Kaldırılan ya da güncellenen uygulamaların dosyalarını siler. Arka planda çağrılır. */
-    fun prune(apps: List<AppEntry>) {
-        val alive = apps.mapTo(HashSet()) { prefix(it) }
-        dir.listFiles()?.forEach { f -> if (f.name.substringBeforeLast('-') !in alive) f.delete() }
+    /** Artık olmayan uygulamaların ([content] ise içeriklerin) dosyalarını siler. Arka planda çağrılır. */
+    fun prune(alive: List<Artwork>, content: Boolean) {
+        val keys = alive.mapTo(HashSet()) { it.artKey }
+        dir.listFiles()?.forEach { f ->
+            if (f.name.startsWith(WatchEntry.PREFIX) == content && f.name.substringBeforeLast('-') !in keys) f.delete()
+        }
     }
 
     private companion object {
-        const val MAX_BYTES = 14 * 1024 * 1024
+        const val MAX_BYTES = 10 * 1024 * 1024
     }
 }

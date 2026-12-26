@@ -59,6 +59,7 @@ class FakeHost : HomeView.Host {
     var opened: String? = null
     lateinit var onMenu: (AppEntry) -> Unit
     override fun open(a: AppEntry) { log += "open:${a.label}" }
+    override fun open(w: WatchEntry) { log += "watch:${w.title}" }
     override fun open(i: InputEntry) { log += "input:${i.label}" }
     override fun menu(a: AppEntry) { log += "menu:${a.label}"; if (::onMenu.isInitialized) onMenu(a) }
     override fun addToDock() { log += "add" }
@@ -67,11 +68,13 @@ class FakeHost : HomeView.Host {
     override fun lastOpened(a: AppEntry) = opened
 }
 
-class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: Int = 7, inputs: Int = 3) {
+class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: Int = 7, inputs: Int = 3, watch: Int = 0) {
     val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     private val apps = DEMO.take(count).associateBy { "app." + it.name.lowercase().filter(Char::isLetterOrDigit) }
     private val renderer = DemoRenderer(activity, apps)
     val store = ArtStore(activity, renderer, hardware = false)
+    var watchEntries = emptyList<WatchEntry>()
+        private set
     val host = FakeHost()
     val entries = apps.map { (pkg, d) -> AppEntry(pkg, "$pkg.Main", d.name, d.name.hashCode(), false, true).also(renderer::analyze) }
     private var time = 1000L
@@ -94,7 +97,39 @@ class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: 
             else InputEntry("HDMI $it", R.drawable.ic_hdmi, "Cihaz bağlı", Intent())
         })
         view.setApps(entries.take(dockSize), entries.sortedBy { it.label })
+        watchEntries = List(watch) { i -> demoWatch(i) }
+        view.setWatch(watchEntries)
+        view.resumeScene()
         settle()
+    }
+
+    private fun demoWatch(i: Int): WatchEntry {
+        val (title, sub, progress) = POSTERS[i % POSTERS.size]
+        val file = File(activity.cacheDir, "p$i")
+        val b = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888)
+        paintPoster(Canvas(b), i)
+        file.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        return WatchEntry(entries[i % entries.size], title, "${entries[i % entries.size].label} · $sub", progress, null, file, Intent()).also(renderer::analyze)
+    }
+
+    /** Örnek afiş: gökyüzü, güneş, dağlar. */
+    private fun paintPoster(c: Canvas, i: Int) {
+        val (sky, sun, land) = SCENES[i % SCENES.size]
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, 360f, sky, ArtRenderer.mix(sky, sun, 0.55f), android.graphics.Shader.TileMode.CLAMP)
+        c.drawPaint(p)
+        p.shader = null
+        p.color = sun
+        c.drawCircle(200f + i * 67 % 260, 150f, 62f, p)
+        for (k in 0..2) {
+            p.color = ArtRenderer.mix(land, sky, 0.5f - k * 0.25f)
+            val path = android.graphics.Path().apply {
+                moveTo(0f, 360f)
+                for (x in 0..640 step 40) lineTo(x.toFloat(), 230f + k * 38 + 34f * kotlin.math.sin(x * 0.013f * (k + 1) + i * 1.7f + k))
+                lineTo(640f, 360f)
+            }
+            c.drawPath(path, p)
+        }
     }
 
     fun frame(ms: Long = 16) { time += ms; view.draw(canvas) }
@@ -130,6 +165,14 @@ class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: 
 
     companion object {
         private fun c(s: String) = Color.parseColor(s)
+        private val POSTERS = listOf(
+            Triple("Kıyıda Bir Yaz", "24 dk kaldı", 0.62f), Triple("Bozkırın Sesi", "3. Bölüm", 0f), Triple("Gece Treni", "51 dk kaldı", 0.3f),
+            Triple("Uzak Işıklar", "Yeni bölüm", 0f), Triple("Kuzey Rüzgârı", "Belgesel", 0f), Triple("Son Durak", "12 dk kaldı", 0.85f),
+        )
+        private val SCENES = listOf(
+            Triple(c("#1B3A6B"), c("#FFB25E"), c("#0C1F2E")), Triple(c("#B4552D"), c("#FFE3A1"), c("#4A1F14")), Triple(c("#1A1038"), c("#E8E2FF"), c("#0A0616")),
+            Triple(c("#0F5C5A"), c("#F6F1C9"), c("#06302E")), Triple(c("#6E94B8"), c("#FFFFFF"), c("#21384C")), Triple(c("#5B1A44"), c("#FF7A6B"), c("#210A1B")),
+        )
         val DEMO = listOf(
             DemoApp("YouTube", c("#FF0033"), Color.WHITE, "▶"),
             DemoApp("Netflix", c("#0B0B0B"), c("#E50914"), "N", wide = true),

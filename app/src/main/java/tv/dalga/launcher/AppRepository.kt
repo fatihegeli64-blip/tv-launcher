@@ -12,22 +12,18 @@ import java.io.File
 import java.text.Collator
 import java.util.Locale
 
-class AppEntry(
-    @JvmField val pkg: String,
-    @JvmField val cls: String,
-    @JvmField val label: String,
-    /** Paket güncellenince değişir; kart önbelleğinin anahtarı. */
-    @JvmField val stamp: Int,
-    @JvmField val system: Boolean,
-    @JvmField val leanback: Boolean,
+/** Kartı çizilebilen her şey: uygulama ya da içerik afişi. */
+abstract class Artwork(
+    /** Önbellek dosyasının adı; görsel değişince değişir. */
+    @JvmField val artKey: String,
 ) {
-    /** İkondan çıkarılan baskın renk. */
+    /** Görselden çıkarılan baskın renk. */
     @Volatile @JvmField var color: Int = 0xFF3B4A50.toInt()
 
-    /** İkonun [THUMB]x[THUMB] küçük hali; arka plandaki ışığın kaynağı. */
+    /** Görselin [THUMB]x[THUMB] küçük hali; arka plandaki ışığın kaynağı. */
     @Volatile @JvmField var thumb: IntArray? = null
 
-    // ArtStore'un bu uygulama için tuttukları; yalnızca ana iş parçacığı dokunur.
+    // ArtStore'un tuttukları; yalnızca ana iş parçacığı dokunur.
     @JvmField var tile: Art? = null
     @JvmField var card: Art? = null
     @JvmField var pending = 0
@@ -36,6 +32,16 @@ class AppEntry(
         const val THUMB = 12
     }
 }
+
+class AppEntry(
+    @JvmField val pkg: String,
+    @JvmField val cls: String,
+    @JvmField val label: String,
+    /** Paket güncellenince değişir; kart önbelleğinin anahtarı. */
+    @JvmField val stamp: Int,
+    @JvmField val system: Boolean,
+    @JvmField val leanback: Boolean,
+) : Artwork("$pkg-${Integer.toHexString(stamp)}")
 
 /**
  * Kurulu uygulamaların listesi. Son hali diske yazılır; TV açılışında PackageManager beklenmeden
@@ -57,7 +63,7 @@ class AppRepository(private val ctx: Context, private val renderer: ArtRenderer)
         return List(d.readInt()) {
             AppEntry(d.readUTF(), d.readUTF(), d.readUTF(), d.readInt(), d.readBoolean(), d.readBoolean()).apply {
                 color = d.readInt()
-                if (d.readBoolean()) thumb = IntArray(AppEntry.THUMB * AppEntry.THUMB) { d.readInt() }
+                if (d.readBoolean()) thumb = IntArray(Artwork.THUMB * Artwork.THUMB) { d.readInt() }
             }
         }
     }

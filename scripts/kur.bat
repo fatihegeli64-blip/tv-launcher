@@ -17,6 +17,10 @@ adb connect %TV%
 echo TV ekraninda izin penceresi cikarsa onaylayin.
 adb -s %TV% wait-for-device
 adb -s %TV% install -r "%APK%" || exit /b 1
+
+rem "Senin icin" satiri icin izin. Desteklemeyen TV'de sessizce gecilir.
+adb -s %TV% shell pm grant %PKG% android.permission.READ_TV_LISTINGS >nul 2>&1
+
 echo Makine koduna derleniyor, birkac dakika surebilir...
 adb -s %TV% shell cmd package compile -m speed -f %PKG%
 adb -s %TV% shell cmd package set-home-activity %PKG%/.HomeActivity

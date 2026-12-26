@@ -49,6 +49,16 @@ class AppRepositoryTest {
         assertEquals(setOf("tv.stock.HomeScreen", "tv.stock.MainActivity", "tv.other.Home"), AppRepository.homeClasses(listOf(alias, plain)))
     }
 
+    @Test fun `icerik baglantisi yalnizca kendi uygulamasina gidebilir`() {
+        val ok = ForYou.safeIntent("intent://v/1#Intent;scheme=vid;package=a.b;launchFlags=0x3;end", "a.b")!!
+        assertEquals("a.b", ok.`package`)
+        assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, ok.flags) // okuma/yazma izni bayrakları silindi
+        assertEquals("a.b", ForYou.safeIntent("https://ornek.com/izle", "a.b")!!.`package`)
+        assertEquals(null, ForYou.safeIntent("intent:#Intent;component=tv.dalga.launcher/.HomeActivity;end", "a.b"))
+        assertEquals(null, ForYou.safeIntent("intent:#Intent;package=com.android.tv.settings;action=x;end", "a.b"))
+        assertEquals(null, ForYou.safeIntent(null, "a.b"))
+    }
+
     @Test fun `anlik goruntu diske yazilip aynen okunur, bozuk dosya cokertmez`() {
         val a = AppEntry("p", "p.M", "Şırınga İğne", 7, true, false).apply { color = 0xFF123456.toInt(); thumb = IntArray(144) { it } }
         repo.saveSnapshot(listOf(a))

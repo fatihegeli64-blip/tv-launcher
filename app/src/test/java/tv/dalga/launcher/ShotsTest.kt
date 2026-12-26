@@ -45,6 +45,29 @@ class ShotsTest {
         s.settle(); s.shot("8-menu")
     }
 
+    @Test fun watchRow() {
+        val s = Stage(watch = 6)
+        s.settle(); s.shot("w1-ana")
+        s.key(KEYCODE_DPAD_DOWN, 2); s.settle(); s.shot("w2-senin-icin")
+        s.key(KEYCODE_DPAD_RIGHT, 2); s.settle(); s.shot("w3-gece-treni")
+        s.key(KEYCODE_DPAD_DOWN); s.settle(); s.shot("w4-izgara")
+    }
+
+    @Test fun launch() {
+        val s = Stage()
+        s.key(KEYCODE_DPAD_RIGHT, 4); s.settle()
+        s.key(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+        repeat(7) { s.frame() }; s.shot("l1-aciliyor")
+        repeat(60) { s.frame() }; s.shot("l2-acildi")
+    }
+
+    @Test fun ambient() {
+        val s = Stage(watch = 6)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(181, java.util.concurrent.TimeUnit.SECONDS)
+        s.settle(); s.shot("a1-bekleme")
+        s.view.setClock("21:43", "26 Aralık Cumartesi"); s.settle(); s.shot("a2-bekleme")
+    }
+
     @Test fun themes() {
         for (p in Palette.all.drop(1)) {
             val s = Stage()

@@ -3,6 +3,7 @@ package tv.dalga.launcher
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -19,6 +20,15 @@ class HomeGuardService : AccessibilityService() {
         serviceInfo = serviceInfo.apply {
             packageNames = others.map { it.packageName }.distinct().ifEmpty { listOf(packageName) }.toTypedArray()
         }
+        // TV açılırken üreticinin ekranı bu servisten önce gelir; o pencerenin olayı kaçmıştır ve üstüne Ana Ekran'a
+        // basmak yeni olay üretmez. Yalnızca her açılışın ilk bağlantısında öne geç: servis sonradan yeniden
+        // başlatılırsa izlenen film bölünmesin.
+        val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, 0)
+        val prefs = Prefs(this)
+        if (prefs.guardedBoot != boot) {
+            prefs.guardedBoot = boot
+            comeForward()
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -26,11 +36,13 @@ class HomeGuardService : AccessibilityService() {
         // Üreticinin aynı paketteki ayar ya da kaynak seçim ekranlarına dokunma, yalnızca ana ekranını yakala.
         if (event.className?.toString() !in homes) return
         if (SystemClock.elapsedRealtime() < allowUntil) return
-        startActivity(
-            Intent(this, HomeActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
-        )
+        comeForward()
     }
+
+    private fun comeForward() = startActivity(
+        Intent(this, HomeActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+    )
 
     override fun onInterrupt() = Unit
 

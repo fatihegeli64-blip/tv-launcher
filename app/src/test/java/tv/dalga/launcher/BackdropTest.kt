@@ -16,11 +16,11 @@ class BackdropTest {
     @Test fun `yazi alanlari en parlak ikonda bile okunur`() {
         val px = IntArray(BackdropPainter.W * BackdropPainter.H)
         for (p in Palette.all) for (light in intArrayOf(Color.WHITE, Color.YELLOW)) {
-            val b = BackdropPainter.paint(p, IntArray(AppEntry.THUMB * AppEntry.THUMB) { light }, 12345)
+            val b = BackdropPainter.paint(p, IntArray(Artwork.THUMB * Artwork.THUMB) { light }, 12345)
             b.getPixels(px, 0, BackdropPainter.W, 0, 0, BackdropPainter.W, BackdropPainter.H)
             // Saat ve tarih, uygulama adı, alt satır: 960x540 sahnesinde (sol, üst, sağ, alt) ve en düşük karşıtlık.
             check(px, p, "tarih", 48, 34, 330, 62, p.muted, 4.5f)
-            check(px, p, "ad", 48, 170, 548, 225, p.text, 3f)
+            check(px, p, "ad", 48, 170, 580, 225, p.text, 3f)
             check(px, p, "alt satır", 48, 228, 420, 248, p.muted, 4.5f)
         }
     }

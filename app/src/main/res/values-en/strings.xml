@@ -69,4 +69,12 @@
 
     <string name="guard_label">Dalga home screen guard</string>
     <string name="guard_description">Opens Dalga instead of the TV\'s own home screen when you press Home. It only checks whether the TV\'s home screen has opened; it doesn\'t read what is on screen.</string>
+    <string name="for_you">For you</string>
+    <string name="minutes_left">%d min left</string>
+    <string name="set_foryou">For you row</string>
+    <string name="set_foryou_sub">Continue watching and app picks</string>
+    <string name="set_foryou_empty">No picks from your apps yet</string>
+    <string name="set_ambient">Ambient screen</string>
+    <string name="set_ambient_sub">Large clock after 3 idle minutes</string>
+    <string name="msg_no_permission">Can\'t show picks without permission</string>
 </resources>

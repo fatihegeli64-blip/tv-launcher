@@ -16,6 +16,9 @@ echo "TV ekranında izin penceresi çıkarsa onaylayın."
 adb -s "$TV" wait-for-device
 adb -s "$TV" install -r "$APK"
 
+# "Senin için" satırı için içerik listesini okuma izni. Desteklemeyen TV'de sessizce geçilir.
+adb -s "$TV" shell pm grant $PKG android.permission.READ_TV_LISTINGS 2>/dev/null || true
+
 echo "Makine koduna derleniyor, birkaç dakika sürebilir..."
 adb -s "$TV" shell cmd package compile -m speed -f $PKG
 adb -s "$TV" shell cmd package set-home-activity $PKG/.HomeActivity

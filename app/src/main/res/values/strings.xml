@@ -69,4 +69,12 @@
 
     <string name="guard_label">Dalga ana ekran koruması</string>
     <string name="guard_description">Ana ekran tuşuna basıldığında TV\'nin kendi arayüzü yerine Dalga\'yı açar. Yalnızca TV\'nin ana ekranının açılıp açılmadığına bakar; ekran içeriğini okumaz.</string>
+    <string name="for_you">Senin için</string>
+    <string name="minutes_left">%d dk kaldı</string>
+    <string name="set_foryou">Senin için satırı</string>
+    <string name="set_foryou_sub">Yarım kalanlar ve uygulama önerileri</string>
+    <string name="set_foryou_empty">Uygulamalar henüz öneri vermedi</string>
+    <string name="set_ambient">Bekleme ekranı</string>
+    <string name="set_ambient_sub">3 dakika dokunulmazsa büyük saat</string>
+    <string name="msg_no_permission">İzin verilmediği için öneriler gösterilemiyor</string>
 </resources>

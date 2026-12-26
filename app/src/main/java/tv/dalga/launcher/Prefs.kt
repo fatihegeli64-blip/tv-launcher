@@ -17,6 +17,19 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("clean_on_launch", false)
         set(v) = sp.edit().putBoolean("clean_on_launch", v).apply()
 
+    var forYou: Boolean
+        get() = sp.getBoolean("for_you", true)
+        set(v) = sp.edit().putBoolean("for_you", v).apply()
+
+    var ambient: Boolean
+        get() = sp.getBoolean("ambient", true)
+        set(v) = sp.edit().putBoolean("ambient", v).apply()
+
+    /** Korumanın öne geçtiği son TV açılışı. */
+    var guardedBoot: Int
+        get() = sp.getInt("guarded_boot", -1)
+        set(v) = sp.edit().putInt("guarded_boot", v).apply()
+
     /** Ana ekrandaki paketler, sırasıyla. Hiç kurulmadıysa null. */
     var dock: List<String>?
         get() = sp.getString("dock", null)?.split('\n')?.filter { it.isNotEmpty() }

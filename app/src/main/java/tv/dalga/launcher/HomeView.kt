@@ -36,6 +36,7 @@ open class HomeView(
     interface Host {
         fun open(a: AppEntry)
         fun open(i: InputEntry)
+        fun open(w: WatchEntry)
         fun menu(a: AppEntry)
         fun addToDock()
         fun top(id: Int)
@@ -43,10 +44,12 @@ open class HomeView(
         fun lastOpened(a: AppEntry): String?
     }
 
-    enum class Section { TOP, DOCK, INPUTS, GRID }
+    /** Yukarıdan aşağıya sırayla. */
+    enum class Section { TOP, DOCK, INPUTS, WATCH, GRID }
 
     /** Odaklanabilir bir öğe. f: odak miktarı; sınırlar son çizilen konumdur, fare ve dokunma için. */
-    private class Cell(@JvmField val app: AppEntry?, @JvmField val input: InputEntry? = null, @JvmField val id: Int = 0) {
+    private class Cell(@JvmField val app: AppEntry?, @JvmField val input: InputEntry? = null, @JvmField val watch: WatchEntry? = null, @JvmField val id: Int = 0) {
+        @JvmField val art: Artwork? = app ?: watch
         @JvmField val f = Spring(0f, 22f)
         @JvmField val box = RectF()
         /** Yer değiştirirken eski konumdan kayma payı. */
@@ -86,6 +89,7 @@ open class HomeView(
     private var top = emptyList<Cell>()
     private var dock = emptyList<Cell>()
     private var inputs = emptyList<Cell>()
+    private var watch = emptyList<Cell>()
     private var grid = emptyList<Cell>()
     private var networkIcon = R.drawable.ic_offline
 
@@ -94,6 +98,7 @@ open class HomeView(
     private var topIndex = 0
     private var dockIndex = 0
     private var inputIndex = 0
+    private var watchIndex = 0
     private var gridIndex = 0
     var moving = false
         private set
@@ -101,21 +106,52 @@ open class HomeView(
     private val camera = Spring(0f, 16f, 0.1f)
     private val dockScroll = Spring(0f, 18f, 0.1f)
     private val inputScroll = Spring(0f, 18f, 0.1f)
+    private val watchScroll = Spring(0f, 18f, 0.1f)
+
+    /** Odağın yatay yerine göre arka planın ters yöne kayması, 0..1. */
+    private val drift = Spring(0f, 8f, 0.004f)
+
+    /** Ana ekran sırasının ilk belirişi. */
+    private val intro = Spring(0f, 5f)
+
+    /** Kutudan tam ekrana açılış, 0..1. */
+    private val splash = Spring(0f, 13f)
+    private var splashCell: Cell? = null
+    private val splashFrom = RectF()
+
+    /** Bekleme ekranı, 0..1. */
+    private val ambient = Spring(0f, 4f)
+    private val ambientClock = Spring(1f, 4f)
+    private var ambientStep = 0
+    var ambientEnabled = true
+        set(v) { field = v; wake() }
+    val isAmbient get() = ambient.target == 1f
+
     private val hero = Spring(1f, 14f)
     private val press = Spring(0f, 30f)
     private val toast = Spring(0f, 18f)
 
     private var heroTitle = ""
     private var heroSub = ""
-    private var launching = false
     private var toastText = ""
     private var clock = ""
     private var date = ""
     private val allApps = context.getString(R.string.all_apps)
+    private val forYou = context.getString(R.string.for_you)
+    private val opening = context.getString(R.string.opening)
+
+    /** Cihaz kare yetiştiremiyorsa süslemeler kapanır (bkz. [judge]). */
+    var lite = false
+        private set
+    private var frames = 0
+    private var slowFrames = 0
+    private val backdropAt = RectF()
 
     private var lastFrame = 0L
     private val settleBackdrop = Runnable { showBackdrop(false) }
     private val hideToast = Runnable { toast.target = 0f; invalidate() }
+    private val startAmbient = Runnable { enterAmbient() }
+    private val giveUpLaunch = Runnable { launchFailed() }
 
     /** Ekran okuyucu açıksa odak değişimleri seslendirilir. */
     var speak = false
@@ -139,7 +175,16 @@ open class HomeView(
         dockIndex = dock.indexOfFirst { it.app != null && it.app.pkg == dockPkg }.takeIf { it >= 0 } ?: dockIndex.coerceIn(0, dock.size - 1)
         gridIndex = grid.indexOfFirst { it.app?.pkg == gridPkg }.takeIf { it >= 0 } ?: gridIndex.coerceIn(0, max(0, grid.size - 1))
         if (section == Section.GRID && grid.isEmpty()) section = Section.DOCK
+        if (dockApps.isNotEmpty()) intro.target = 1f
         measureLabels()
+        focusChanged(false)
+    }
+
+    fun setWatch(list: List<WatchEntry>) {
+        val old = watch
+        watch = list.map { w -> old.firstOrNull { it.watch === w } ?: Cell(null, watch = w) }
+        watchIndex = watchIndex.coerceIn(0, max(0, watch.size - 1))
+        if (section == Section.WATCH && watch.isEmpty()) section = Section.DOCK
         focusChanged(false)
     }
 
@@ -171,6 +216,7 @@ open class HomeView(
         if (time == clock && day == date) return
         clock = time
         date = day
+        if (isAmbient) nextAmbient()
         invalidate()
     }
 
@@ -190,21 +236,30 @@ open class HomeView(
 
     /** Ana Ekran tuşu: her şeyi kapat, başa dön. */
     fun goHome() {
+        wake()
         panel.close()
         finishMove()
-        launching = false
         press.target = 0f
         section = Section.DOCK
-        dockIndex = 0
+        // Uygulamadan dönülüyorsa odak o uygulamada kalır, ana ekrandayken basılırsa başa döner.
+        val from = splashCell?.takeIf { splash.target == 1f }?.app
+        dockIndex = dock.indexOfFirst { it.app != null && it.app === from }.coerceAtLeast(0)
         focusChanged(true)
     }
 
     /** Başka bir uygulamadan dönüldü. */
     fun resumeScene() {
-        launching = false
         press.snap(0f)
         lastFrame = 0L
+        endLaunch()
+        wake()
         focusChanged(false)
+    }
+
+    /** Ekrandan çıkıldı; bekleme sayacı durur. */
+    fun pauseScene() {
+        removeCallbacks(startAmbient)
+        removeCallbacks(giveUpLaunch)
     }
 
     fun startMove(a: AppEntry) {
@@ -223,6 +278,67 @@ open class HomeView(
         focusChanged(false)
     }
 
+    // ---- Açılış geçişi ----
+
+    private fun beginLaunch(cell: Cell) {
+        splashCell = cell
+        splashFrom.set(cell.box)
+        splash.target = 1f
+        // Uygulama hiç pencere açmazsa ekran kapalı kalmasın.
+        removeCallbacks(giveUpLaunch)
+        postDelayed(giveUpLaunch, 6000)
+    }
+
+    private fun endLaunch() {
+        removeCallbacks(giveUpLaunch)
+        splash.target = 0f
+        // Kutu hâlâ ekrandaysa uygulama onun içine kapanır, değilse yalnızca söner.
+        val c = splashCell
+        if (c == null || c !== current()) splashFrom.setEmpty()
+    }
+
+    /** Açma başarısız oldu; ekranı geri getir. */
+    fun launchFailed() {
+        endLaunch()
+        invalidate()
+    }
+
+    // ---- Bekleme ekranı ----
+
+    /** Her tuş ve dokunuşta çağrılır. Bekleme ekranı açıksa kapatır ve true döner. */
+    private fun wake(): Boolean {
+        removeCallbacks(startAmbient)
+        if (ambientEnabled) postDelayed(startAmbient, AMBIENT_AFTER_MS)
+        if (!isAmbient) return false
+        ambient.target = 0f
+        intro.snap(0.2f)
+        intro.target = 1f
+        showBackdrop(false)
+        invalidate()
+        return true
+    }
+
+    private fun enterAmbient() {
+        if (moving || splash.target == 1f) { wake(); return }
+        panel.close()
+        toast.target = 0f
+        ambient.target = 1f
+        nextAmbient()
+    }
+
+    /** Dakikada bir: saat yer değiştirir (panelde iz bırakmasın), arka plan sıradaki görselin rengine geçer. */
+    private fun nextAmbient() {
+        ambientStep++
+        ambientClock.snap(0f)
+        ambientClock.target = 1f
+        val pool = watch.size + dock.size - 1
+        if (pool > 0) {
+            val i = ambientStep % pool
+            backdrop.show(palette, if (i < watch.size) watch[i].watch else dock[i - watch.size].app)
+        }
+        invalidate()
+    }
+
     /** Kullanılmayan kartları bırakır. */
     fun trimMemory(all: Boolean) {
         backdrop.trim()
@@ -235,23 +351,36 @@ open class HomeView(
         Section.TOP -> top.getOrNull(topIndex)
         Section.DOCK -> dock.getOrNull(dockIndex)
         Section.INPUTS -> inputs.getOrNull(inputIndex)
+        Section.WATCH -> watch.getOrNull(watchIndex)
         Section.GRID -> grid.getOrNull(gridIndex)
     }
 
+    /** İçerik satırındayken sahne bu kadar kayar; başlık alanı yerinde kalır, satır onun altına gelir. */
+    private fun pin() = if (watch.isEmpty()) 0f else rowTop() + FOCUS_H / 2 - 338f
+
     private fun focusChanged(animateHero: Boolean) {
         val cur = current()
-        aim(top, cur); aim(dock, cur); aim(inputs, cur); aim(grid, cur)
+        aim(top, cur); aim(dock, cur); aim(inputs, cur); aim(watch, cur); aim(grid, cur)
 
-        camera.target = if (section == Section.GRID) {
+        camera.target = if (section == Section.WATCH) pin() else if (section == Section.GRID) {
             val row = gridIndex / COLS
             val rows = (grid.size + COLS - 1) / COLS
             val bottom = gridTop() + rows * PITCH + 24f
             // Üstte her zaman bir önceki satır görünür; nerede olduğun belli olur.
-            (gridTop() + row * PITCH - PITCH - 44f).coerceIn(0f, max(0f, bottom - 540f))
+            val above = if (row == 0 && watch.isNotEmpty()) 112f else PITCH + 44f
+            (gridTop() + row * PITCH - above).coerceIn(pin(), max(pin(), bottom - 540f))
         } else 0f
 
         // Kutu genişlediği için kaydırma, odak animasyonu bitmiş gibi hesaplanır.
         dockScroll.target = scrollFor(dockScroll.target, dockIndex * (TILE + GAP), FOCUS_W, dock.size * (TILE + GAP) + FOCUS_W - TILE)
+        watchScroll.target = scrollFor(watchScroll.target, watchIndex * (FOCUS_W + CARD_GAP), FOCUS_W, watch.size * (FOCUS_W + CARD_GAP) - CARD_GAP)
+        drift.target = when (section) {
+            Section.TOP -> 1f
+            Section.DOCK -> (dockIndex * (TILE + GAP) - dockScroll.target) / 800f
+            Section.INPUTS -> inputIndex / 6f
+            Section.WATCH -> (watchIndex * (FOCUS_W + CARD_GAP) - watchScroll.target) / 800f
+            Section.GRID -> (gridIndex % COLS) / (COLS - 1f)
+        }.coerceIn(0f, 1f)
         var x = 0f
         for (i in 0 until inputIndex.coerceAtMost(inputs.size)) x += chipWidth(inputs[i]) + CHIP_GAP
         var total = x
@@ -265,12 +394,12 @@ open class HomeView(
             app != null -> {
                 title = app.label
                 sub = when {
-                    launching -> context.getString(R.string.opening)
                     moving -> context.getString(R.string.moving)
                     else -> host.lastOpened(app)?.let { context.getString(R.string.last_opened, it) }
                         ?: context.getString(R.string.hold_for_options)
                 }
             }
+            cur?.watch != null -> { title = cur.watch.title; sub = cur.watch.sub }
             cur?.input != null -> { title = cur.input.label; sub = cur.input.sub }
             cur?.id == ADD -> { title = context.getString(R.string.add_app); sub = context.getString(R.string.add_app_sub) }
             // Üst çubuktayken kahraman alanı son uygulamayı göstermeye devam eder.
@@ -307,9 +436,9 @@ open class HomeView(
     }
 
     private fun showBackdrop(force: Boolean) {
-        if (width == 0 && !force) return
+        if (width == 0 && !force || isAmbient) return
         // Üst çubuk ve girişlerde son uygulamanın ışığı kalır.
-        val a = focusedApp() ?: if (section == Section.TOP || section == Section.INPUTS) dock.getOrNull(dockIndex)?.app else null
+        val a = current()?.art ?: if (section == Section.TOP || section == Section.INPUTS) dock.getOrNull(dockIndex)?.app else null
         backdrop.show(palette, a)
     }
 
@@ -325,6 +454,13 @@ open class HomeView(
     private var okDown = false
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        // Bekleme ekranını açan tuş başka bir şey yapmaz.
+        if (wake()) return true
+        // Uygulama açılırken gelen tuşlar ona aittir; Geri vazgeçirir.
+        if (splash.target == 1f) {
+            if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) launchFailed()
+            return code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN && code != KeyEvent.KEYCODE_VOLUME_MUTE
+        }
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> return go(-1, 0)
             KeyEvent.KEYCODE_DPAD_RIGHT -> return go(1, 0)
@@ -402,20 +538,17 @@ open class HomeView(
         playSoundEffect(SoundEffectConstants.CLICK)
         when {
             cur.app != null -> {
-                launching = true
-                focusChanged(false)
+                beginLaunch(cur)
                 host.open(cur.app)
+            }
+            cur.watch != null -> {
+                beginLaunch(cur)
+                host.open(cur.watch)
             }
             cur.input != null -> host.open(cur.input)
             cur.id == ADD -> host.addToDock()
             else -> host.top(cur.id)
         }
-    }
-
-    /** Açma başarısız oldu; "Açılıyor" durumundan çık. */
-    fun launchFailed() {
-        launching = false
-        focusChanged(false)
     }
 
     private fun go(dx: Int, dy: Int): Boolean {
@@ -428,38 +561,34 @@ open class HomeView(
             if (dx != 0) shift(dx)
             return true
         }
-        launching = false
         val before = current()
-        when (section) {
-            Section.TOP -> when {
-                dx != 0 -> topIndex = (topIndex + dx).coerceIn(0, top.size - 1)
-                dy > 0 -> section = Section.DOCK
-            }
-            Section.DOCK -> when {
-                dx != 0 -> dockIndex = (dockIndex + dx).coerceIn(0, max(0, dock.size - 1))
-                dy < 0 && top.isNotEmpty() -> { section = Section.TOP; topIndex = top.size - 1 }
-                dy > 0 && inputs.isNotEmpty() -> section = Section.INPUTS
-                dy > 0 && grid.isNotEmpty() -> section = Section.GRID
-            }
-            Section.INPUTS -> when {
-                dx != 0 -> inputIndex = (inputIndex + dx).coerceIn(0, inputs.size - 1)
-                dy < 0 -> section = Section.DOCK
-                dy > 0 && grid.isNotEmpty() -> { section = Section.GRID; gridIndex = min(gridIndex % COLS, grid.size - 1) }
-            }
-            Section.GRID -> when {
-                dx < 0 && gridIndex % COLS > 0 -> gridIndex--
-                dx > 0 && gridIndex % COLS < COLS - 1 && gridIndex + 1 < grid.size -> gridIndex++
-                dy < 0 && gridIndex >= COLS -> gridIndex -= COLS
-                dy < 0 -> section = if (inputs.isNotEmpty()) Section.INPUTS else Section.DOCK
-                // Son satır eksikse aşağı tuşu son uygulamaya iner.
-                dy > 0 && gridIndex / COLS < (grid.size - 1) / COLS -> gridIndex = min(gridIndex + COLS, grid.size - 1)
-            }
+        when {
+            section != Section.GRID && dy != 0 -> leave(dy)
+            section == Section.TOP -> topIndex = (topIndex + dx).coerceIn(0, top.size - 1)
+            section == Section.DOCK -> dockIndex = (dockIndex + dx).coerceIn(0, max(0, dock.size - 1))
+            section == Section.INPUTS -> inputIndex = (inputIndex + dx).coerceIn(0, inputs.size - 1)
+            section == Section.WATCH -> watchIndex = (watchIndex + dx).coerceIn(0, watch.size - 1)
+            dx < 0 && gridIndex % COLS > 0 -> gridIndex--
+            dx > 0 && gridIndex % COLS < COLS - 1 && gridIndex + 1 < grid.size -> gridIndex++
+            dy < 0 && gridIndex >= COLS -> gridIndex -= COLS
+            dy < 0 -> leave(dy)
+            // Son satır eksikse aşağı tuşu son uygulamaya iner.
+            dy > 0 && gridIndex / COLS < (grid.size - 1) / COLS -> gridIndex = min(gridIndex + COLS, grid.size - 1)
         }
         if (current() !== before) {
             sound(dx, dy)
             focusChanged(true)
         }
         return true
+    }
+
+    /** Yukarı ya da aşağıdaki ilk dolu bölüme geçer. */
+    private fun leave(dy: Int) {
+        var i = section.ordinal + dy
+        while (i in Section.entries.indices && cells(Section.entries[i]).isEmpty()) i += dy
+        section = Section.entries.getOrNull(i) ?: return
+        if (section == Section.TOP) topIndex = top.size - 1
+        if (section == Section.GRID) gridIndex = min(gridIndex % COLS, grid.size - 1)
     }
 
     private fun min(a: Int, b: Int) = if (a < b) a else b
@@ -504,10 +633,11 @@ open class HomeView(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked != MotionEvent.ACTION_UP) return true
+        if (wake() || splash.target == 1f) return true
         val x = e.x / u
         val y = e.y / u
         if (panel.isOpen) {
-            if (panel.select(x, y)) panel.click() else if (x < 596f) panel.pop()
+            if (panel.select(x, y)) panel.click() else if (x < 590f) panel.pop()
             invalidate()
             return true
         }
@@ -515,7 +645,7 @@ open class HomeView(
         for (s in Section.entries) {
             val cells = cells(s)
             // Yalnızca ekranda olanlar: kaydırılıp çıkmış kutuların son konumu geçersizdir.
-            if (s != Section.GRID && camera.value > 160f) continue
+            if (s < Section.WATCH && camera.value > 60f || s == Section.WATCH && camera.value > pin() + 60f) continue
             for (i in if (s == Section.GRID) firstCard()..<lastCard() else cells.indices) {
                 if (!cells[i].box.contains(e.x, e.y)) continue
                 section = s
@@ -523,6 +653,7 @@ open class HomeView(
                     Section.TOP -> topIndex = i
                     Section.DOCK -> dockIndex = i
                     Section.INPUTS -> inputIndex = i
+                    Section.WATCH -> watchIndex = i
                     Section.GRID -> gridIndex = i
                 }
                 focusChanged(true)
@@ -537,6 +668,7 @@ open class HomeView(
         Section.TOP -> top
         Section.DOCK -> dock
         Section.INPUTS -> inputs
+        Section.WATCH -> watch
         Section.GRID -> grid
     }
 
@@ -554,7 +686,9 @@ open class HomeView(
     override fun isOpaque() = true
     override fun hasOverlappingRendering() = false
 
-    private fun gridTop() = if (inputs.isEmpty()) 462f else 522f
+    /** Ana ekran sırası ve girişlerin altındaki ilk satırın üst kenarı. */
+    private fun rowTop() = if (inputs.isEmpty()) 462f else 522f
+    private fun gridTop() = if (watch.isEmpty()) rowTop() else rowTop() + FOCUS_H + 60f
 
     /** Etiket genişlikleri yalnızca veri değişince ölçülür. */
     private fun measureLabels() {
@@ -587,25 +721,49 @@ open class HomeView(
     private fun step(now: Long): Boolean {
         // Uykudan sonraki ilk kare bir ekran karesi kadar sayılır, animasyon sıçramaz.
         val dt = if (lastFrame == 0L) 0.016f else ((now - lastFrame) / 1000f).coerceIn(0.001f, 0.034f)
+        if (lastFrame != 0L) judge(now - lastFrame)
         lastFrame = now
+        if (!motion || lite) { intro.snap(intro.target); drift.snap(drift.target) }
         if (!motion) {
-            snap(top); snap(dock); snap(inputs); snap(grid)
+            snap(top); snap(dock); snap(inputs); snap(watch); snap(grid)
+            watchScroll.snap(watchScroll.target); splash.snap(splash.target); ambient.snap(ambient.target); ambientClock.snap(1f)
             camera.snap(camera.target); dockScroll.snap(dockScroll.target); inputScroll.snap(inputScroll.target)
             hero.snap(1f); press.snap(0f); toast.snap(toast.target)
         }
         var on = camera.step(dt)
         on = dockScroll.step(dt) or on
         on = inputScroll.step(dt) or on
+        on = watchScroll.step(dt) or on
+        on = drift.step(dt) or on
+        on = intro.step(dt) or on
+        on = splash.step(dt) or on
+        on = ambient.step(dt) or on
+        on = ambientClock.step(dt) or on
         on = hero.step(dt) or on
         on = press.step(dt) or on
         on = toast.step(dt) or on
         on = step(top, dt) or on
         on = step(dock, dt) or on
         on = step(inputs, dt) or on
+        on = step(watch, dt) or on
         on = step(grid, dt) or on
         on = backdrop.step(dt, motion) or on
         on = panel.step(dt, motion) or on
         return on
+    }
+
+    /**
+     * Zayıf GPU'da akıcılık süslemeden önce gelir: hareketli karelerin yarısından çoğu 25 ms'yi aşıyorsa
+     * parıltı, kenar ışığı ve derinlik kayması bu oturum için kapanır.
+     */
+    private fun judge(ms: Long) {
+        if (lite || ms > 500) return
+        frames++
+        if (ms > 25) slowFrames++
+        if (frames < 60) return
+        if (slowFrames > 30) lite = true
+        frames = 0
+        slowFrames = 0
     }
 
     private fun step(cells: List<Cell>, dt: Float): Boolean {
@@ -642,45 +800,166 @@ open class HomeView(
     protected open fun frameTime() = drawingTime
 
     private fun drawScene(c: Canvas) {
-        drawBackdrop(c)
-        val cam = camera.value
-        c.save()
-        c.translate(0f, -cam * u)
-        if (cam < 300f) {
-            // Aşağı inerken üst bölüm söner; altta kalan kartlarla yarışmaz.
-            val fade = (1f - cam / 220f).coerceIn(0f, 1f)
-            if (fade > 0.01f) { drawTop(c, fade); drawHero(c, fade) }
+        drawBackdrop(c, 255)
+        val calm = ambient.value.coerceIn(0f, 1f)
+        val cover = splash.value
+        // Tamamen örtülü sahne çizilmez; açılış ve bekleme ekranı bu yüzden normal ekrandan ucuzdur.
+        if (calm < 0.999f && cover < 0.999f) {
+            drawHome(c)
+            panel.draw(c, u, width.toFloat(), height.toFloat(), palette, backdrop, backdropAt)
         }
-        if (cam < DOCK_CY + FOCUS_H) drawDock(c)
-        if (cam < INPUT_CY + 40f) drawInputs(c)
-        drawGrid(c, cam)
-        c.restore()
-        panel.draw(c, u, width.toFloat(), height.toFloat(), palette)
+        if (calm > 0.002f) drawAmbient(c, calm)
+        if (cover > 0.002f) drawSplash(c, cover.coerceAtMost(1f))
         drawToast(c)
     }
 
-    private fun drawBackdrop(c: Canvas) {
+    private fun drawHome(c: Canvas) {
+        val cam = camera.value
+        val pin = pin()
+        // İçerik satırına kadar başlık alanı yerinde kalır; ızgaraya inerken içerikle birlikte kayıp söner.
+        val away = max(0f, cam - pin)
+        val fade = (1f - away / 200f).coerceIn(0f, 1f)
+        if (fade > 0.01f) {
+            c.save()
+            c.translate(0f, -away * u)
+            // Üst çubuk ekranın kenarında yarım kesilmeden önce söner.
+            val bar = (1f - away / 45f).coerceIn(0f, 1f)
+            if (bar > 0.01f) drawTop(c, bar)
+            drawHero(c, fade)
+            c.restore()
+        }
+        c.save()
+        c.translate(0f, -cam * u)
+        if (pin > 0f) {
+            val under = 1f - (cam / 90f).coerceIn(0f, 1f)
+            if (under > 0f) { drawDock(c, under); drawInputs(c, under) }
+            drawWatch(c, 1f - ((away - 60f) / 150f).coerceIn(0f, 1f))
+        } else {
+            val under = 1f - ((cam - 160f) / 110f).coerceIn(0f, 1f)
+            if (under > 0f) drawDock(c, under)
+            if (cam < INPUT_CY + 40f) drawInputs(c, 1f)
+        }
+        drawGrid(c, cam)
+        c.restore()
+    }
+
+    private fun drawBackdrop(c: Canvas, alpha: Int) {
         val cur = backdrop.current
         if (cur == null) {
             c.drawColor(palette.low)
             return
         }
-        dst.set(0f, 0f, width.toFloat(), height.toFloat())
+        // Görsel ekrandan biraz büyük çizilir ve odağın tersine kayar; önündeki kutular öne çıkar.
+        val sx = width * 0.05f
+        val sy = height * 0.05f
+        val left = -sx * drift.value
+        val topY = -sy * (camera.value / 700f).coerceIn(0f, 1f)
+        backdropAt.set(left, topY, left + width + sx, topY + height + sy)
+        dst.set(backdropAt)
         val prev = backdrop.previous
         val m = backdrop.mix.value.coerceIn(0f, 1f)
         if (m < 1f) {
-            if (prev == null) c.drawColor(palette.low) else {
-                image.alpha = 255
+            if (prev == null) { if (alpha == 255) c.drawColor(palette.low) } else {
+                image.alpha = alpha
                 crop(prev)
                 c.drawBitmap(prev, src, dst, image)
             }
         }
-        image.alpha = (m * 255).roundToInt()
+        image.alpha = (m * alpha).roundToInt()
         crop(cur)
         c.drawBitmap(cur, src, dst, image)
     }
 
     private fun crop(b: Bitmap) = src.set(0, 0, b.width, b.height)
+
+    private fun drawSplash(c: Canvas, t: Float) {
+        val cell = splashCell ?: return
+        val a = cell.art ?: return
+        val base = ArtRenderer.mix(a.color, 0xFF000000.toInt(), 0.32f)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        // Kutu ekranda değilse büyüme yok, yalnızca belirme ve sönme.
+        val grow = if (splashFrom.isEmpty) 1f else t
+        val f = splashFrom
+        dst.set(f.left * (1 - grow), f.top * (1 - grow), f.right + (w - f.right) * grow, f.bottom + (h - f.bottom) * grow)
+        val alpha = if (splashFrom.isEmpty) t else (t * 6f).coerceAtMost(1f)
+        val r = 22 * u * (1 - grow * grow * grow * grow)
+        // Uygulamanın kendi arka planı, üstünde renginden bir katman.
+        val glass = backdrop.glass(backdropAt, 0f, 0f)
+        if (glass != null) {
+            glass.alpha = (alpha * 255).toInt()
+            c.drawRoundRect(dst, r, r, glass)
+        }
+        fill.color = base
+        fill.alpha = (alpha * if (glass == null) 255 else 120).toInt()
+        c.drawRoundRect(dst, r, r, fill)
+
+        val isApp = cell.app != null
+        val fromH = if (f.isEmpty) 100 * u else f.height()
+        val size = fromH + ((if (isApp) 112 else 150) * u - fromH) * grow
+        val iw = if (isApp) size else size * FOCUS_W / FOCUS_H
+        val cx = dst.centerX()
+        val cy = dst.centerY() - 26 * u * grow
+        if (!lite) {
+            src.set(0, 0, glow.width, glow.height)
+            glowPaint.color = ArtRenderer.mix(a.color, 0xFFFFFFFF.toInt(), 0.25f)
+            glowPaint.alpha = (alpha * grow * 110).toInt()
+            dst.set(cx - iw * 1.1f, cy - size * 1.1f, cx + iw * 1.1f, cy + size * 1.1f)
+            c.drawBitmap(glow, src, dst, glowPaint)
+        }
+        c.save()
+        c.translate(cx - iw / 2, cy - size / 2)
+        drawArt(c, a, if (isApp) ArtStore.Kind.TILE else ArtStore.Kind.CARD, iw, size, 22 * u, alpha)
+        c.restore()
+
+        val words = ((grow - 0.6f) / 0.4f).coerceIn(0f, 1f) * alpha
+        if (words > 0.01f) {
+            val ink = palette.text
+            titlePaint.textSize = 26 * u
+            titlePaint.color = ink
+            titlePaint.alpha = (words * 255).toInt()
+            val name = heroShownFor(cell)
+            c.drawText(name, (w - titlePaint.measureText(name)) / 2, cy + size / 2 + 46 * u, titlePaint)
+            bodyPaint.textSize = 14 * u
+            bodyPaint.color = ink
+            bodyPaint.alpha = (words * 180).toInt()
+            c.drawText(opening, (w - bodyPaint.measureText(opening)) / 2, cy + size / 2 + 70 * u, bodyPaint)
+        }
+    }
+
+    private fun heroShownFor(cell: Cell) = cell.app?.label ?: cell.watch!!.app.label
+
+    private fun drawAmbient(c: Canvas, t: Float) {
+        if (t < 0.999f) drawBackdrop(c, (t * 255).toInt())
+        fill.color = 0xFF000000.toInt()
+        fill.alpha = (t * 70).toInt()
+        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fill)
+        val a = t * ambientClock.value.coerceIn(0f, 1f)
+        titlePaint.textSize = 132 * u
+        titlePaint.color = palette.text
+        titlePaint.alpha = (a * 235).toInt()
+        val cw = titlePaint.measureText(clock) / u
+        // Dört köşe arasında gezer.
+        val right = ambientStep and 1 == 1
+        val low = ambientStep and 2 == 0
+        val y = if (low) 452f else 178f
+        c.drawText(clock, (if (right) 960f - 64f - cw else 64f) * u, y * u, titlePaint)
+        bodyPaint.textSize = 20 * u
+        bodyPaint.color = palette.text
+        bodyPaint.alpha = (a * 170).toInt()
+        val dw = bodyPaint.measureText(date) / u
+        c.drawText(date, (if (right) 960f - 68f - dw else 70f) * u, (y + 34f) * u, bodyPaint)
+    }
+
+    /** Cam yüzeylerin üst kenarındaki ince ışık. */
+    private fun drawEdge(c: Canvas, l: Float, t: Float, r: Float, b: Float, radius: Float, alpha: Float) {
+        if (lite) return
+        val o = 0.5f * u
+        ring.strokeWidth = u
+        ring.color = palette.text
+        ring.alpha = (alpha * 38).toInt()
+        c.drawRoundRect(l + o, t + o, r - o, b - o, radius - o, radius - o, ring)
+    }
 
     private fun drawTop(c: Canvas, fade: Float) {
         titlePaint.textSize = 30 * u
@@ -703,6 +982,7 @@ open class HomeView(
             fill.color = if (f > 0.5f) palette.focus else palette.text
             fill.alpha = ((if (f > 0.5f) f else 0.10f + f * 0.6f) * 255 * fade).toInt()
             c.drawRoundRect(cell.box, PILL / 2 * u, PILL / 2 * u, fill)
+            if (f < 0.5f) drawEdge(c, cell.box.left, cell.box.top, cell.box.right, cell.box.bottom, PILL / 2 * u, fade)
             val ink = if (f > 0.5f) palette.onFocus else palette.text
             val icon = when (cell.id) {
                 TOP_SEARCH -> R.drawable.ic_search
@@ -730,14 +1010,12 @@ open class HomeView(
         titlePaint.alpha = a
         c.drawText(heroShown, x, 214 * u, titlePaint)
         bodyPaint.textSize = 16 * u
-        bodyPaint.color = if (moving || launching) palette.accent else palette.muted
+        bodyPaint.color = if (moving) palette.accent else palette.muted
         bodyPaint.alpha = a
         c.drawText(heroSub, x, 242 * u, bodyPaint)
     }
 
-    private fun drawDock(c: Canvas) {
-        val fade = 1f - ((camera.value - 160f) / 110f).coerceIn(0f, 1f)
-        if (fade <= 0f) return
+    private fun drawDock(c: Canvas, fade: Float) {
         var x = MX - dockScroll.value
         var focused = -1
         var fx = 0f
@@ -747,13 +1025,24 @@ open class HomeView(
             val w = TILE + (FOCUS_W - TILE) * f
             val px = x + cell.slip.value
             // Odaktaki en son çizilir ki parıltısı komşularının üstüne düşsün.
-            if (cell === current() && section == Section.DOCK) { focused = i; fx = px } else if (px < 960f && px + w > 0f) dockTile(c, cell, px, w, f, fade)
+            if (cell === current() && section == Section.DOCK) { focused = i; fx = px } else if (px < 960f && px + w > 0f) introTile(c, i, cell, px, w, f, fade)
             x += w + GAP
         }
         if (focused >= 0) {
             val f = dock[focused].f.value.coerceIn(0f, 1.05f)
-            dockTile(c, dock[focused], fx, TILE + (FOCUS_W - TILE) * f, f, fade)
+            introTile(c, focused, dock[focused], fx, TILE + (FOCUS_W - TILE) * f, f, fade)
         }
+    }
+
+    /** İlk belirişte kutular soldan sağa sırayla yükselir. */
+    private fun introTile(c: Canvas, i: Int, cell: Cell, x: Float, w: Float, f: Float, fade: Float) {
+        val t = (intro.value * 1.7f - i * 0.09f).coerceIn(0f, 1f)
+        if (t <= 0f) return
+        if (t == 1f) { dockTile(c, cell, x, w, f, fade); return }
+        c.save()
+        c.translate(0f, (1f - t) * (1f - t) * 46f * u)
+        dockTile(c, cell, x, w, f, fade * t)
+        c.restore()
     }
 
     private fun dockTile(c: Canvas, cell: Cell, x: Float, w: Float, f: Float, fade: Float) {
@@ -766,7 +1055,7 @@ open class HomeView(
         cell.box.set(left * u, topY * u, (left + cw) * u, (topY + ch) * u)
         val a = cell.app
         val r = 16f + 2f * f
-        if (f > 0.02f) drawGlow(c, left, topY, cw, ch, a?.color ?: palette.wave, f)
+        if (f > 0.02f) drawGlow(c, left, topY, cw, ch, a?.color ?: palette.wave, f * fade)
         c.save()
         c.translate(left * u, topY * u)
         if (a == null) {
@@ -780,14 +1069,15 @@ open class HomeView(
             if (wide < 1f) drawArt(c, a, ArtStore.Kind.TILE, cw * u, ch * u, r * u, fade)
             if (wide > 0f) drawArt(c, a, ArtStore.Kind.CARD, cw * u, ch * u, r * u, wide * fade)
         }
-        if (f > 0.02f) drawRing(c, cw, ch, r, f)
+        drawEdge(c, 0f, 0f, cw * u, ch * u, r * u, fade)
+        if (f > 0.02f) drawRing(c, cw, ch, r, f * fade)
         c.restore()
         if (moving && cell === current()) {
             icons.draw(c, R.drawable.ic_move, (left + cw / 2) * u, (topY + ch + 20f) * u, 22 * u, palette.accent)
         }
     }
 
-    private fun drawInputs(c: Canvas) {
+    private fun drawInputs(c: Canvas, fade: Float) {
         var x = MX - inputScroll.value
         boldPaint.textSize = 14 * u
         for (i in inputs.indices) {
@@ -799,21 +1089,72 @@ open class HomeView(
             if (x < 960f && x + w > 0f) {
                 val on = f > 0.5f
                 fill.color = if (on) palette.focus else palette.text
-                fill.alpha = ((if (on) f else 0.10f + f * 0.6f) * 255).toInt()
+                fill.alpha = ((if (on) f else 0.10f + f * 0.6f) * 255 * fade).toInt()
                 c.drawRoundRect(cell.box, CHIP_H / 2 * u, CHIP_H / 2 * u, fill)
+                if (!on) drawEdge(c, cell.box.left, cell.box.top, cell.box.right, cell.box.bottom, CHIP_H / 2 * u, fade)
                 val ink = if (on) palette.onFocus else palette.text
-                icons.draw(c, cell.input!!.icon, (x + 23f) * u, INPUT_CY * u, 19 * u, ink)
+                icons.draw(c, cell.input!!.icon, (x + 23f) * u, INPUT_CY * u, 19 * u, ink, (fade * 255).toInt())
                 boldPaint.color = ink
+                boldPaint.alpha = (fade * 255).toInt()
                 c.drawText(cell.text, (x + 38f) * u, (INPUT_CY + 5f) * u, boldPaint)
             }
             x += w + CHIP_GAP
         }
     }
 
+    private fun drawWatch(c: Canvas, fade: Float) {
+        if (fade <= 0f) return
+        val top = rowTop()
+        // Satır odaktayken üstünde başlık alanı durur; kendi adı yalnızca aşağıdan görünürken gerekir.
+        val name = fade * (1f - camera.value / (pin() * 0.6f)).coerceIn(0f, 1f)
+        if (name > 0f) {
+            titlePaint.textSize = 18 * u
+            titlePaint.color = palette.text
+            titlePaint.alpha = (name * 255).toInt()
+            c.drawText(forYou, MX * u, (top - 14f) * u, titlePaint)
+        }
+        var focused = -1
+        for (i in watch.indices) {
+            val x = MX + i * (FOCUS_W + CARD_GAP) - watchScroll.value
+            if (x > 960f || x + FOCUS_W < 0f) continue
+            if (i == watchIndex && section == Section.WATCH) focused = i else watchCard(c, watch[i], x, top, fade)
+        }
+        if (focused >= 0) watchCard(c, watch[focused], MX + focused * (FOCUS_W + CARD_GAP) - watchScroll.value, top, fade)
+    }
+
+    private fun watchCard(c: Canvas, cell: Cell, x: Float, top: Float, fade: Float) {
+        val e = cell.watch!!
+        val f = cell.f.value.coerceIn(0f, 1.05f)
+        val s = 1f + 0.08f * f - 0.05f * press.value * f
+        val w = FOCUS_W * s
+        val h = FOCUS_H * s
+        val left = x + (FOCUS_W - w) / 2
+        val topY = top + (FOCUS_H - h) / 2
+        cell.box.set(left * u, (topY - camera.value) * u, (left + w) * u, (topY + h - camera.value) * u)
+        if (f > 0.02f) drawGlow(c, left, topY, w, h, e.color, f * fade)
+        c.save()
+        c.translate(left * u, topY * u)
+        drawArt(c, e, ArtStore.Kind.CARD, w * u, h * u, 15 * u, fade)
+        drawEdge(c, 0f, 0f, w * u, h * u, 15 * u, fade)
+        if (e.progress > 0f) {
+            val y = (h - 11f) * u
+            val end = (w - 12f) * u
+            val z = 2 * u
+            fill.color = 0xFF000000.toInt()
+            fill.alpha = (150 * fade).toInt()
+            c.drawRoundRect(12 * u - u, y - u, end + u, y + 2 * z + u, z + u, z + u, fill)
+            fill.color = palette.focus
+            fill.alpha = (255 * fade).toInt()
+            c.drawRoundRect(12 * u, y, 12 * u + (end - 12 * u) * e.progress, y + 2 * z, z, z, fill)
+        }
+        if (f > 0.02f) drawRing(c, w, h, 15f, f * fade)
+        c.restore()
+    }
+
     private fun drawGrid(c: Canvas, cam: Float) {
         if (grid.isEmpty()) return
         val gt = gridTop()
-        val t = (cam / 200f).coerceIn(0f, 1f)
+        val t = ((cam - pin()) / 200f).coerceIn(0f, 1f)
         titlePaint.textSize = (18 + 10 * t) * u
         titlePaint.color = palette.text
         val base = gt - 14f - 10f * t
@@ -849,6 +1190,7 @@ open class HomeView(
         c.save()
         c.translate(left * u, topY * u)
         drawArt(c, a, ArtStore.Kind.CARD, w * u, h * u, 13 * u, 1f)
+        drawEdge(c, 0f, 0f, w * u, h * u, 13 * u, 1f)
         if (f > 0.02f) drawRing(c, w, h, 13f, f)
         c.restore()
         // Ad yalnızca odaktaki kartın altında; diğerlerinde kartın kendisi zaten söylüyor.
@@ -861,7 +1203,7 @@ open class HomeView(
     }
 
     /** Kart hazır değilse uygulamanın rengiyle dolu kutu; hazır olunca üstüne belirir. */
-    private fun drawArt(c: Canvas, a: AppEntry, kind: ArtStore.Kind, w: Float, h: Float, r: Float, alpha: Float) {
+    private fun drawArt(c: Canvas, a: Artwork, kind: ArtStore.Kind, w: Float, h: Float, r: Float, alpha: Float) {
         val image = art.get(a, kind)
         if (image != null && image.shown < 1f) {
             image.shown = if (motion) (image.shown + frameDt / 0.18f).coerceAtMost(1f) else 1f
@@ -889,6 +1231,7 @@ open class HomeView(
 
     /** Kutunun altındaki renkli ışık. Bir kez bulanıklaştırılmış tek kanallı doku, uygulamanın rengiyle boyanır. */
     private fun drawGlow(c: Canvas, x: Float, y: Float, w: Float, h: Float, color: Int, f: Float) {
+        if (lite) return
         val px = w * 0.20f
         val py = h * 0.36f
         src.set(0, 0, glow.width, glow.height)
@@ -927,6 +1270,7 @@ open class HomeView(
         const val TOP_SETTINGS = 4
         private const val ADD = 99
         private const val LONG_PRESS_MS = 450L
+        private const val AMBIENT_AFTER_MS = 180_000L
 
         // 960x540 birimlik sahne ölçüleri. 48 birimlik kenar payı TV'lerin overscan kırpmasını karşılar.
         private const val MX = 48f

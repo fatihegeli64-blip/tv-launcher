@@ -2,6 +2,7 @@ package tv.dalga.launcher
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
+import android.app.ActivityOptions
 import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
@@ -29,6 +30,8 @@ class HomeActivity : Activity(), HomeView.Host {
     private lateinit var view: HomeView
     private lateinit var inputs: Inputs
     private lateinit var network: NetworkWatch
+    private lateinit var forYou: ForYou
+    @Volatile private var watch = emptyList<WatchEntry>()
     private lateinit var launcherApps: LauncherApps
 
     /** Kurulu olanların tümü; gizliler dahil. */
@@ -55,6 +58,7 @@ class HomeActivity : Activity(), HomeView.Host {
         view = HomeView(this, store, this).apply {
             palette = prefs.palette
             motion = prefs.motion
+            ambientEnabled = prefs.ambient
         }
         setContentView(view)
         view.requestFocus()
@@ -70,6 +74,7 @@ class HomeActivity : Activity(), HomeView.Host {
         if (apps.isNotEmpty()) publish()
 
         inputs = Inputs(this) { loadInputs() }
+        forYou = ForYou(applicationContext, renderer) { loadForYou() }
         network = NetworkWatch(this) { view.setNetworkIcon(it) }
         launcherApps = getSystemService(LauncherApps::class.java)
         launcherApps.registerCallback(packages, Work.main)
@@ -91,23 +96,33 @@ class HomeActivity : Activity(), HomeView.Host {
         network.start()
         inputs.start()
         loadInputs()
+        if (prefs.forYou) forYou.start()
+        loadForYou()
     }
 
     override fun onStop() {
         unregisterReceiver(ticker)
         network.stop()
         inputs.stop()
+        forYou.stop()
         super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
+        // İzin ekran açıkken verilmiş olabilir: kurulum betiği verirken koruma Dalga'yı çoktan öne getirmiş olur.
+        if (prefs.forYou && forYou.start()) loadForYou()
         view.speak = getSystemService(AccessibilityManager::class.java)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).isNotEmpty()
         view.resumeScene()
         // Sistem ayarlarından dönülmüş olabilir.
         view.panel.refresh()
         view.invalidate()
+    }
+
+    override fun onPause() {
+        view.pauseScene()
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -148,13 +163,14 @@ class HomeActivity : Activity(), HomeView.Host {
             val same = found.size == known.size && found.indices.all { found[it] === known[it] }
             if (!same) Work.main.post {
                 apps = found
-                store.retain(found)
+                store.retain(found + watch)
                 publish()
+                loadForYou()
             }
             val changed = repo.analyze(found) { Work.main.post { view.artAnalyzed() } }
             if (!same || changed) {
                 repo.saveSnapshot(found)
-                store.prune(found)
+                store.prune(found, false)
             }
             Work.main.post {
                 scanning = false
@@ -174,6 +190,33 @@ class HomeActivity : Activity(), HomeView.Host {
     private fun loadInputs() = Work.io.execute {
         val list = inputs.load()
         Work.main.post { view.setInputs(list) }
+    }
+
+    private fun loadForYou() {
+        // Uygulama listesi gelmeden içeriklerin sahibi bilinmez; liste gelince yeniden çağrılır.
+        if (!prefs.forYou || apps.isEmpty()) {
+            setWatch(emptyList())
+            return
+        }
+        val hidden = prefs.hidden
+        val shown = apps.filter { it.pkg !in hidden }
+        Work.net.execute {
+            val list = forYou.load(shown, watch)
+            Work.main.post { if (prefs.forYou) setWatch(list) }
+            for (w in list) if (w.thumb == null) {
+                forYou.prepare(w)
+                Work.main.post { view.artAnalyzed() }
+            }
+            forYou.prune(list)
+            store.prune(list, true)
+        }
+    }
+
+    private fun setWatch(list: List<WatchEntry>) {
+        if (list == watch) return
+        watch = list
+        store.retain(apps + list)
+        view.setWatch(list)
     }
 
     private fun updateTop() {
@@ -199,7 +242,7 @@ class HomeActivity : Activity(), HomeView.Host {
             val list = apps
             Work.io.execute { Device.freeMemory(applicationContext, list, a.pkg) }
         }
-        if (!start(AppRepository.launchIntent(a))) {
+        if (!launch(AppRepository.launchIntent(a))) {
             view.launchFailed()
             view.flash(getString(R.string.msg_cannot_open, a.label))
             rescan()
@@ -209,6 +252,18 @@ class HomeActivity : Activity(), HomeView.Host {
     override fun open(i: InputEntry) {
         if (!start(Intent(i.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) view.flash(getString(R.string.msg_cannot_open, i.label))
     }
+
+    override fun open(w: WatchEntry) {
+        prefs.markOpened(w.app.pkg, System.currentTimeMillis())
+        // İçerik kaldırılmışsa en azından uygulamanın kendisi açılsın.
+        if (!launch(w.intent) && !launch(AppRepository.launchIntent(w.app))) {
+            view.launchFailed()
+            view.flash(getString(R.string.msg_cannot_open, w.title))
+        }
+    }
+
+    /** Dalga'nın açılış ekranının üstüne yumuşak geçişle açar. */
+    private fun launch(i: Intent) = start(i, ActivityOptions.makeCustomAnimation(this, android.R.anim.fade_in, 0).toBundle())
 
     override fun lastOpened(a: AppEntry): String? {
         val t = prefs.lastOpened(a.pkg)
@@ -295,13 +350,22 @@ class HomeActivity : Activity(), HomeView.Host {
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv), getString(R.string.set_tv_sub)) { settings(Settings.ACTION_SETTINGS) })
                 add(PanelRow(R.drawable.ic_wifi, getString(R.string.set_network)) { openNetwork() })
                 add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean), getString(R.string.set_clean_sub, mem.freeMb, mem.totalMb)) { clean() })
-                add(PanelRow(R.drawable.ic_open, getString(R.string.set_clean_launch), getString(R.string.set_clean_launch_sub), if (prefs.cleanOnLaunch) on else off) {
+                add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean_launch), getString(R.string.set_clean_launch_sub), if (prefs.cleanOnLaunch) on else off) {
                     prefs.cleanOnLaunch = !prefs.cleanOnLaunch
                     view.panel.refresh()
                 })
                 add(PanelRow(R.drawable.ic_motion, getString(R.string.set_motion), getString(R.string.set_motion_sub), if (prefs.motion) on else off) {
                     prefs.motion = !prefs.motion
                     view.motion = prefs.motion
+                    view.panel.refresh()
+                })
+                add(PanelRow(
+                    R.drawable.ic_open, getString(R.string.set_foryou),
+                    getString(if (forYouOn() && watch.isEmpty()) R.string.set_foryou_empty else R.string.set_foryou_sub), if (forYouOn()) on else off,
+                ) { toggleForYou() })
+                add(PanelRow(R.drawable.ic_tv, getString(R.string.set_ambient), getString(R.string.set_ambient_sub), if (prefs.ambient) on else off) {
+                    prefs.ambient = !prefs.ambient
+                    view.ambientEnabled = prefs.ambient
                     view.panel.refresh()
                 })
                 add(PanelRow(R.drawable.ic_hide, getString(R.string.set_hidden), value = prefs.hidden.size.toString()) { openHidden() })
@@ -317,6 +381,30 @@ class HomeActivity : Activity(), HomeView.Host {
             }
         })
         view.invalidate()
+    }
+
+    private fun forYouOn() = prefs.forYou && ForYou.allowed(this)
+
+    private fun toggleForYou() {
+        if (forYouOn()) {
+            prefs.forYou = false
+            forYou.stop()
+            loadForYou()
+        } else {
+            prefs.forYou = true
+            if (ForYou.allowed(this)) startForYou() else requestPermissions(arrayOf(ForYou.PERMISSION), 2)
+        }
+        view.panel.refresh()
+    }
+
+    private fun startForYou() {
+        forYou.start()
+        loadForYou()
+    }
+
+    override fun onRequestPermissionsResult(request: Int, permissions: Array<out String>, results: IntArray) {
+        if (ForYou.allowed(this)) startForYou() else view.flash(getString(R.string.msg_no_permission))
+        view.panel.refresh()
     }
 
     private fun openThemes() = view.panel.push(PanelPage(getString(R.string.set_theme), null) {
@@ -397,8 +485,8 @@ class HomeActivity : Activity(), HomeView.Host {
         if (!start(Intent(action, data))) view.flash(getString(R.string.msg_no_settings))
     }
 
-    private fun start(i: Intent): Boolean = try {
-        startActivity(i)
+    private fun start(i: Intent, options: Bundle? = null): Boolean = try {
+        startActivity(i, options)
         true
     } catch (e: Exception) {
         // ActivityNotFound, ya da dışa açık olmayan ekran için SecurityException.

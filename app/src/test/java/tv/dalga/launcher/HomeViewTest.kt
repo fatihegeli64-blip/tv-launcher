@@ -111,6 +111,78 @@ class HomeViewTest {
         assertTrue(s.host.log.isEmpty())
     }
 
+    @Test fun `icerik satiri girislerle izgara arasindadir ve icerigi acar`() {
+        val s = Stage(watch = 4)
+        s.key(KEYCODE_DPAD_DOWN, 2); assertEquals(Section.WATCH, s.view.section)
+        s.key(KEYCODE_DPAD_RIGHT); s.key(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("watch:Bozkırın Sesi"), s.host.log)
+        s.view.resumeScene(); s.settle()
+        s.key(KEYCODE_DPAD_DOWN); assertEquals(Section.GRID, s.view.section)
+        s.key(KEYCODE_DPAD_UP); assertEquals(Section.WATCH, s.view.section)
+        s.view.setWatch(emptyList()); assertEquals(Section.DOCK, s.view.section)
+    }
+
+    @Test fun `uygulama acilirken tuslar yutulur, donuste odak ayni yerde kalir`() {
+        val s = Stage()
+        s.key(KEYCODE_DPAD_RIGHT, 3)
+        s.key(KEYCODE_DPAD_CENTER)
+        s.key(KEYCODE_DPAD_RIGHT); s.key(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("open:Disney+"), s.host.log)
+        s.settle(); assertFalse(s.view.animating)
+        s.view.goHome(); s.view.resumeScene(); s.settle()
+        assertEquals("Disney+", s.view.focusedApp()?.label)
+        s.view.goHome()
+        assertEquals("YouTube", s.view.focusedApp()?.label)
+    }
+
+    @Test fun `acilmayan uygulama ekrani kilitlemez`() {
+        val s = Stage()
+        s.key(KEYCODE_DPAD_CENTER)
+        s.key(KEYCODE_BACK)
+        s.key(KEYCODE_DPAD_RIGHT); s.key(KEYCODE_DPAD_CENTER)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(7, java.util.concurrent.TimeUnit.SECONDS)
+        s.key(KEYCODE_DPAD_RIGHT)
+        assertEquals("Prime Video", s.view.focusedApp()?.label)
+    }
+
+    @Test fun `bekleme ekrani uc dakikada gelir, ilk tus yalnizca kapatir`() {
+        val s = Stage()
+        val later = { sec: Long -> org.robolectric.shadows.ShadowLooper.idleMainLooper(sec, java.util.concurrent.TimeUnit.SECONDS) }
+        later(120); s.key(KEYCODE_DPAD_RIGHT)
+        later(120); assertFalse(s.view.isAmbient)
+        later(61); assertTrue(s.view.isAmbient)
+        s.settle(); assertFalse(s.view.animating)
+        s.key(KEYCODE_DPAD_CENTER)
+        assertFalse(s.view.isAmbient)
+        assertTrue(s.host.log.isEmpty())
+        s.view.ambientEnabled = false
+        later(600); assertFalse(s.view.isAmbient)
+    }
+
+    @Test fun `yavas cihazda suslemeler kapanir, hizlida acik kalir`() {
+        val s = Stage()
+        assertFalse(s.view.lite)
+        repeat(12) { s.key(if (it % 2 == 0) KEYCODE_DPAD_RIGHT else KEYCODE_DPAD_LEFT); repeat(12) { s.frame(40) } }
+        assertTrue(s.view.lite)
+    }
+
+    @Test fun `on afisli icerik satiri 1080p'de bir bucuk megabayti asmaz`() {
+        val s = Stage(watch = 10)
+        s.key(KEYCODE_DPAD_DOWN, 2)
+        repeat(10) { s.settle(); s.key(KEYCODE_DPAD_RIGHT) }
+        s.settle()
+        s.store.retain(s.watchEntries)
+        assertTrue(s.watchEntries.all { it.card != null })
+        assertTrue("${s.store.memoryBytes}", s.store.memoryBytes in 1..1536 * 1024)
+        s.watchEntries.forEach { assertEquals(it.card!!.bitmap.byteCount, it.card!!.bytes) }
+    }
+
+    /** 720p'de kart 247 piksel çıkar; tek sayılı genişlikte 16 bit görsel gerçek cihazda eğik çiziliyordu. */
+    @Test @Config(qualifiers = "tr-w1280dp-h720dp-land-mdpi") fun `720p'de kart genisligi cifttir`() {
+        val s = Stage(1280, 720, watch = 1)
+        assertEquals(248, s.watchEntries[0].card!!.bitmap.width)
+    }
+
     private fun Stage.tap(x: Float, y: Float) {
         val t = android.os.SystemClock.uptimeMillis()
         val e = android.view.MotionEvent.obtain(t, t + 30, android.view.MotionEvent.ACTION_UP, x, y, 0)
@@ -122,12 +194,13 @@ class HomeViewTest {
         val s = Stage()
         s.tap(200f, 664f)
         assertEquals("open:YouTube", s.host.log.last())
+        s.view.resumeScene(); s.settle()
         s.key(KEYCODE_DPAD_DOWN, 4); s.settle()
         // Izgaraya inilmişken eski ana ekran sırasının yeri artık bir ızgara kartıdır.
         s.tap(200f, 664f)
         assertEquals(Section.GRID, s.view.section)
         assertEquals("open:Spotify", s.host.log.last())
-        s.settle()
+        s.view.resumeScene(); s.settle()
         val n = s.host.log.size
         s.tap(1900f, 1070f)
         assertEquals(n, s.host.log.size)
@@ -163,7 +236,7 @@ class HomeViewTest {
         val s = Stage()
         s.key(KEYCODE_DPAD_DOWN, 5)
         s.settle()
-        assertTrue(s.store.memoryBytes in 1..14 * 1024 * 1024)
+        assertTrue(s.store.memoryBytes in 1..10 * 1024 * 1024)
         s.view.trimMemory(true)
         assertEquals(0, s.store.memoryBytes)
         s.settle()

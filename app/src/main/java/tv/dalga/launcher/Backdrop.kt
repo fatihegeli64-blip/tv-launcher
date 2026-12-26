@@ -1,7 +1,12 @@
 package tv.dalga.launcher
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -29,8 +34,11 @@ object BackdropPainter {
     fun paint(p: Palette, icon: IntArray?, seed: Int): Bitmap {
         val thumb = icon?.let(::soften)
         val out = IntArray(W * H)
-        val n = AppEntry.THUMB
+        val n = Artwork.THUMB
         val light = thumb?.let(::average)
+        // Görselin ikinci rengi, solda ufkun üstünde sönük bir karşı ışık olur.
+        val counter = if (thumb != null && light != null) farthest(thumb, light) else p.wave
+        val qr = Color.red(counter).toFloat(); val qg = Color.green(counter).toFloat(); val qb = Color.blue(counter).toFloat()
         val crest = light?.let { lift(it) }
 
         val height = Array(LAYERS) { k ->
@@ -85,6 +93,14 @@ object BackdropPainter {
                     }
                 }
 
+                val ex = (u - 0.10f) / 0.42f
+                val ey = (v - 0.62f) / 0.34f
+                val e2 = ex * ex + ey * ey
+                if (e2 < 1f) {
+                    val m = (1f - e2) * (1f - e2) * 0.26f
+                    r += (qr - r) * m; g += (qg - g) * m; b += (qb - b) * m
+                }
+
                 for (k in 0 until LAYERS) {
                     val depth = v - height[k][x]
                     if (depth <= -0.006f) continue
@@ -132,7 +148,7 @@ object BackdropPainter {
 
     /** Küçük görseli iyice bulanıklaştırır; ikonun şekli kaybolur, renklerinin yeri kalır. */
     private fun soften(t: IntArray): IntArray {
-        val n = AppEntry.THUMB
+        val n = Artwork.THUMB
         var a = t
         repeat(4) {
             a = IntArray(n * n) { i ->
@@ -159,6 +175,15 @@ object BackdropPainter {
         return Color.rgb(r / t.size, g / t.size, b / t.size)
     }
 
+    /** Ortalamadan en uzak renk. */
+    private fun farthest(t: IntArray, from: Int): Int {
+        fun d(c: Int): Int {
+            val r = Color.red(c) - Color.red(from); val g = Color.green(c) - Color.green(from); val b = Color.blue(c) - Color.blue(from)
+            return r * r + g * g + b * b
+        }
+        return t.maxBy(::d)
+    }
+
     private fun lift(c: Int) = ArtRenderer.mix(c, Color.WHITE, 0.45f)
 }
 
@@ -177,9 +202,30 @@ class Backdrop(private val hardware: Boolean) {
     val mix = Spring(1f, 7f, 0.004f)
     var onReady: () -> Unit = {}
 
-    fun show(p: Palette, a: AppEntry?) {
+    private var glassOf: Bitmap? = null
+    private val glassPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val glassMatrix = Matrix()
+
+    /**
+     * Buzlu cam: arka plan görseli zaten bulanık olduğu için bir yüzeyi onunla doldurmak gerçek blur ile aynı
+     * sonucu verir. [at] görselin ekrandaki yeri, [dx] ve [dy] tuvalin o anki kayması.
+     */
+    fun glass(at: RectF, dx: Float, dy: Float): Paint? {
+        val b = current ?: return null
+        if (glassOf !== b) {
+            glassOf = b
+            glassPaint.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        }
+        glassMatrix.setScale(at.width() / b.width, at.height() / b.height)
+        glassMatrix.postTranslate(at.left - dx, at.top - dy)
+        glassPaint.shader.setLocalMatrix(glassMatrix)
+        glassPaint.alpha = 255
+        return glassPaint
+    }
+
+    fun show(p: Palette, a: Artwork?) {
         val thumb = a?.thumb
-        val key = if (thumb == null) p.id else "${p.id}/${a.pkg}/${a.stamp}"
+        val key = if (thumb == null) p.id else "${p.id}/${a.artKey}"
         if (key == wanted) return
         wanted = key
         val hit = recent.firstOrNull { it.key == key }
@@ -189,13 +235,15 @@ class Backdrop(private val hardware: Boolean) {
             swap(hit.bitmap)
             return
         }
-        val seed = a?.pkg?.hashCode() ?: 0x2A51
+        val seed = a?.artKey?.hashCode() ?: 0x2A51
         Work.art.execute {
             val soft = BackdropPainter.paint(p, thumb, seed)
             val b = if (hardware) soft.copy(Bitmap.Config.HARDWARE, false) ?: soft else soft
+            // Kopyalandıktan sonra ana bellekteki hali çöp toplayıcı beklenmeden bırakılır.
+            if (b !== soft) soft.recycle()
             Work.main.post {
                 recent.add(Entry(key, b))
-                if (recent.size > 5) recent.removeAt(0)
+                if (recent.size > 4) recent.removeAt(0)
                 if (key == wanted) swap(b)
             }
         }

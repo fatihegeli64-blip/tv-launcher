@@ -3,6 +3,7 @@ package tv.dalga.launcher
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.ActivityOptions
+import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
@@ -72,10 +73,14 @@ class HomeActivity : Activity(), HomeView.Host {
         updateTop()
         apps = repo.loadSnapshot()
         if (apps.isNotEmpty()) publish()
+        if (prefs.steppedAside) {
+            prefs.steppedAside = false
+            view.flash(getString(R.string.msg_stepped_aside))
+        }
 
         inputs = Inputs(this) { loadInputs() }
         forYou = ForYou(applicationContext, renderer) { loadForYou() }
-        network = NetworkWatch(this) { view.setNetworkIcon(it) }
+        network = NetworkWatch(this) { icon, label -> view.setNetwork(icon, getString(label)) }
         launcherApps = getSystemService(LauncherApps::class.java)
         launcherApps.registerCallback(packages, Work.main)
         rescan()
@@ -110,7 +115,7 @@ class HomeActivity : Activity(), HomeView.Host {
 
     override fun onResume() {
         super.onResume()
-        // İzin ekran açıkken verilmiş olabilir: kurulum betiği verirken koruma Dalga'yı çoktan öne getirmiş olur.
+        // İzin ekran açıkken verilmiş olabilir: kurulum betiği verirken koruma Eftv'yi çoktan öne getirmiş olur.
         if (prefs.forYou && forYou.start()) loadForYou()
         view.speak = getSystemService(AccessibilityManager::class.java)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).isNotEmpty()
@@ -221,9 +226,8 @@ class HomeActivity : Activity(), HomeView.Host {
 
     private fun updateTop() {
         val items = ArrayList<Pair<Int, String>>()
-        if (Device.searchIntent(this) != null) items += HomeView.TOP_SEARCH to getString(R.string.top_search)
-        items += HomeView.TOP_CLEAN to getString(R.string.top_clean)
-        items += HomeView.TOP_NETWORK to getString(R.string.top_network)
+        items += HomeView.TOP_SEARCH to getString(R.string.top_search)
+        items += HomeView.TOP_NETWORK to getString(R.string.net_none)
         items += HomeView.TOP_SETTINGS to getString(R.string.top_settings)
         view.setTop(items)
     }
@@ -249,8 +253,45 @@ class HomeActivity : Activity(), HomeView.Host {
         }
     }
 
+    /** Açılmakta olan giriş; açılamazsa diğer yollar bunun için gösterilir. */
+    private var opening: InputEntry? = null
+
     override fun open(i: InputEntry) {
-        if (!start(Intent(i.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) view.flash(getString(R.string.msg_cannot_open, i.label))
+        opening = i
+        when {
+            // Önce TV'nin kendi uygulaması: görüntü ayarları ve teletekst orada.
+            Inputs.viewers(this, i).any { start(it) } -> Unit
+            // Kanal listesi, öneriler satırıyla aynı izinle okunur.
+            i.uri == null && !ForYou.allowed(this) -> requestPermissions(arrayOf(ForYou.PERMISSION), REQUEST_CHANNELS)
+            else -> play(i)
+        }
+    }
+
+    private fun play(i: InputEntry) {
+        @Suppress("DEPRECATION")
+        startActivityForResult(InputActivity.intent(this, i), REQUEST_INPUT)
+    }
+
+    private fun inputFailed(i: InputEntry) {
+        view.panel.push(PanelPage(i.label, getString(R.string.live_failed)) {
+            buildList {
+                for (a in Inputs.tvApps(this@HomeActivity, apps)) {
+                    add(PanelRow(R.drawable.ic_tv, a.label, getString(R.string.live_with_app), app = a) { view.panel.close(); open(a) })
+                }
+                add(PanelRow(R.drawable.ic_back, getString(R.string.live_with_stock), getString(R.string.live_with_stock_sub)) { view.panel.close(); openStockHome() })
+                add(PanelRow(R.drawable.ic_motion, getString(R.string.live_retry)) { view.panel.close(); play(i) })
+                add(PanelRow(R.drawable.ic_info, getString(R.string.set_report), getString(R.string.set_report_sub)) { openReport() })
+            }
+        })
+        view.invalidate()
+    }
+
+    private fun openReport() {
+        val entries = inputs.load()
+        view.panel.push(PanelPage(getString(R.string.set_report), null) {
+            Inputs.report(this, apps, entries).map { (name, value) -> PanelRow(R.drawable.ic_info, name, value) {} }
+        })
+        view.invalidate()
     }
 
     override fun open(w: WatchEntry) {
@@ -262,7 +303,7 @@ class HomeActivity : Activity(), HomeView.Host {
         }
     }
 
-    /** Dalga'nın açılış ekranının üstüne yumuşak geçişle açar. */
+    /** Eftv'nin açılış ekranının üstüne yumuşak geçişle açar. */
     private fun launch(i: Intent) = start(i, ActivityOptions.makeCustomAnimation(this, android.R.anim.fade_in, 0).toBundle())
 
     override fun lastOpened(a: AppEntry): String? {
@@ -280,11 +321,19 @@ class HomeActivity : Activity(), HomeView.Host {
 
     override fun top(id: Int) {
         when (id) {
-            HomeView.TOP_SEARCH -> Device.searchIntent(this)?.let(::start)
-            HomeView.TOP_CLEAN -> clean()
+            HomeView.TOP_SEARCH -> openSearch()
             HomeView.TOP_NETWORK -> openNetwork()
             HomeView.TOP_SETTINGS -> openSettings()
         }
+    }
+
+    private fun openSearch() {
+        val hidden = prefs.hidden
+        val shown = apps.filter { it.pkg !in hidden }
+        val opened = shown.filter { prefs.lastOpened(it.pkg) > 0 }.sortedByDescending { prefs.lastOpened(it.pkg) }
+        val dock = prefs.dock.orEmpty().mapNotNull { pkg -> shown.firstOrNull { it.pkg == pkg } }
+        val system = Device.searchIntent(this)
+        view.openSearch((opened + dock).distinct().take(9), system?.let { i -> { q -> start(Intent(i).putExtra(SearchManager.QUERY, q)) } })
     }
 
     override fun addToDock() {
@@ -369,14 +418,24 @@ class HomeActivity : Activity(), HomeView.Host {
                     view.panel.refresh()
                 })
                 add(PanelRow(R.drawable.ic_hide, getString(R.string.set_hidden), value = prefs.hidden.size.toString()) { openHidden() })
-                add(
-                    if (isHome) PanelRow(R.drawable.ic_pin, getString(R.string.set_default_on), enabled = false) {}
-                    else PanelRow(R.drawable.ic_pin, getString(R.string.set_default)) { requestHome() },
-                )
-                add(PanelRow(R.drawable.ic_shield, getString(R.string.set_guard), getString(R.string.set_guard_sub), if (Device.isGuardOn(this@HomeActivity)) on else off) {
-                    settings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                val owns = Device.ownsHomeKey(this@HomeActivity)
+                add(PanelRow(R.drawable.ic_home, getString(R.string.set_home_key), getString(R.string.set_home_key_sub), getString(if (owns) R.string.app_name else R.string.home_key_tv)) {
+                    Device.setHomeKey(this@HomeActivity, !owns)
+                    view.flash(getString(if (owns) R.string.msg_home_key_tv else R.string.msg_home_key_eftv))
+                    view.panel.refresh()
                 })
+                // Görev TV'deyken varsayılan yapmanın ve korumanın bir etkisi olmaz.
+                if (owns) {
+                    add(
+                        if (isHome) PanelRow(R.drawable.ic_pin, getString(R.string.set_default_on), enabled = false) {}
+                        else PanelRow(R.drawable.ic_pin, getString(R.string.set_default)) { requestHome() },
+                    )
+                    add(PanelRow(R.drawable.ic_shield, getString(R.string.set_guard), getString(R.string.set_guard_sub), if (Device.isGuardOn(this@HomeActivity)) on else off) {
+                        settings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    })
+                }
                 add(PanelRow(R.drawable.ic_back, getString(R.string.set_stock)) { openStockHome() })
+                add(PanelRow(R.drawable.ic_info, getString(R.string.set_report), getString(R.string.set_report_sub)) { openReport() })
                 add(PanelRow(R.drawable.ic_info, getString(R.string.set_about, BuildConfig.VERSION_NAME), enabled = false) {})
             }
         })
@@ -403,6 +462,10 @@ class HomeActivity : Activity(), HomeView.Host {
     }
 
     override fun onRequestPermissionsResult(request: Int, permissions: Array<out String>, results: IntArray) {
+        if (request == REQUEST_CHANNELS) {
+            opening?.let { if (ForYou.allowed(this)) play(it) else inputFailed(it) }
+            return
+        }
         if (ForYou.allowed(this)) startForYou() else view.flash(getString(R.string.msg_no_permission))
         view.panel.refresh()
     }
@@ -456,7 +519,7 @@ class HomeActivity : Activity(), HomeView.Host {
             val roles = getSystemService(RoleManager::class.java)
             if (roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
                 try {
-                    startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), 1)
+                    startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), REQUEST_HOME)
                     return
                 } catch (e: Exception) {
                     // TV yazılımında rol ekranı çıkarılmış olabilir; ayar ekranını dene.
@@ -468,6 +531,10 @@ class HomeActivity : Activity(), HomeView.Host {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        if (request == REQUEST_INPUT) {
+            if (result == InputActivity.RESULT_FAILED) opening?.let(::inputFailed)
+            return
+        }
         // Üretici launcher'ı yüksek öncelikle kayıtlıysa sistem seçimi kabul eder ama uygulamaz.
         if (result == RESULT_OK && !Device.isDefaultHome(this)) view.flash(getString(R.string.msg_home_ignored))
         view.panel.refresh()
@@ -491,5 +558,11 @@ class HomeActivity : Activity(), HomeView.Host {
     } catch (e: Exception) {
         // ActivityNotFound, ya da dışa açık olmayan ekran için SecurityException.
         false
+    }
+
+    private companion object {
+        const val REQUEST_HOME = 1
+        const val REQUEST_CHANNELS = 3
+        const val REQUEST_INPUT = 4
     }
 }

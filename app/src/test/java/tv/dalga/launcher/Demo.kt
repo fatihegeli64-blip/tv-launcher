@@ -89,12 +89,12 @@ class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: 
         activity.setContentView(view)
         view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, w, h)
-        view.setTop(listOf(HomeView.TOP_SEARCH to "Ara", HomeView.TOP_CLEAN to "Belleği temizle", HomeView.TOP_NETWORK to "Ağ", HomeView.TOP_SETTINGS to "Ayarlar"))
-        view.setNetworkIcon(R.drawable.ic_wifi)
+        view.setTop(listOf(HomeView.TOP_SEARCH to "Ara", HomeView.TOP_NETWORK to "Ağ", HomeView.TOP_SETTINGS to "Ayarlar"))
+        view.setNetwork(R.drawable.ic_wifi, "Wi-Fi bağlı")
         view.setClock("21:42", "26 Aralık Cumartesi")
         view.setInputs(List(inputs) {
-            if (it == 0) InputEntry("Canlı TV", R.drawable.ic_tv, "Kanallara geç", Intent())
-            else InputEntry("HDMI $it", R.drawable.ic_hdmi, "Cihaz bağlı", Intent())
+            if (it == 0) InputEntry("Canlı TV", R.drawable.ic_tv, "Kanallara geç", listOf("t"), null)
+            else InputEntry("HDMI $it", R.drawable.ic_hdmi, "Cihaz bağlı", listOf("h$it"), null)
         })
         view.setApps(entries.take(dockSize), entries.sortedBy { it.label })
         watchEntries = List(watch) { i -> demoWatch(i) }

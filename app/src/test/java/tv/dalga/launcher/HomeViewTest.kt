@@ -183,6 +183,81 @@ class HomeViewTest {
         assertEquals(248, s.watchEntries[0].card!!.bitmap.width)
     }
 
+    private fun Stage.search(vararg keys: Char) {
+        view.openSearch(entries.take(4), null)
+        for (k in keys) view.search.type(k)
+        settle()
+    }
+
+    @Test fun `arama turkce harflere takilmaz ve en iyi eslesmeyi one alir`() {
+        val s = Stage(watch = 4)
+        s.search('g', 'a', 'i'); s.key(KEYCODE_DPAD_RIGHT, 6)
+        assertEquals("GAİN", s.view.focusedApp()?.label)
+        assertEquals("disney trt izle", SearchIndex.fold("  Disney+  TRT İZLE!"))
+        assertEquals("isik cocuk", SearchIndex.fold("IŞIK ÇOCUK"))
+        assertEquals("isik", SearchIndex.fold("ışık"))
+        val index = SearchIndex(s.entries + s.watchEntries)
+        // Adı "t" ile başlayanlar, içinde geçenlerden önce.
+        assertEquals(setOf("tabii", "TRT İzle", "Tarayıcı", "Twitch"), index.find("t").take(4).map { (it as AppEntry).label }.toSet())
+        assertEquals("Gece Treni", (index.find("treni").single() as WatchEntry).title)
+        assertEquals(setOf('v'), index.next("prime "))
+        assertTrue(index.next("zzz").isEmpty())
+        assertTrue(index.next("").containsAll("abcdefghi".toList()))
+    }
+
+    @Test(timeout = 60_000) fun `aramada kumandayla yazilir, sonuc acilir, geri tusu adim adim kapatir`() {
+        val s = Stage()
+        s.search()
+        s.key(KEYCODE_DPAD_DOWN); s.key(KEYCODE_DPAD_RIGHT, 5); s.key(KEYCODE_DPAD_CENTER) // l
+        assertEquals("l", s.view.search.query)
+        s.key(KEYCODE_DPAD_DOWN, 5); s.key(KEYCODE_DPAD_LEFT); s.key(KEYCODE_DPAD_CENTER) // Sil
+        assertEquals("", s.view.search.query)
+        s.view.onKeyDown(android.view.KeyEvent.KEYCODE_K, android.view.KeyEvent(0, android.view.KeyEvent.KEYCODE_K))
+        assertEquals("k", s.view.search.query)
+        s.key(KEYCODE_DPAD_RIGHT, 2)
+        assertEquals("Kodi", s.view.focusedApp()?.label)
+        s.key(KEYCODE_DPAD_CENTER)
+        assertEquals("open:Kodi", s.host.log.last())
+        s.settle(); s.view.resumeScene(); s.settle()
+        assertTrue(s.view.search.isOpen)
+        s.key(KEYCODE_BACK); assertTrue(s.view.search.isOpen)
+        s.key(KEYCODE_BACK); assertFalse(s.view.search.isOpen)
+        s.settle(); assertFalse(s.view.animating)
+    }
+
+    @Test fun `aramadayken uygulama kalkarsa odak gecerli kalir, ana ekran tusu aramayi kapatir`() {
+        val s = Stage()
+        s.search(); s.key(KEYCODE_DPAD_RIGHT, 8)
+        assertTrue(s.view.search.inHits)
+        s.view.setApps(emptyList(), emptyList()); s.settle()
+        assertFalse(s.view.search.inHits)
+        s.key(KEYCODE_DPAD_RIGHT, 8); s.key(KEYCODE_DPAD_CENTER); s.settle()
+        s.view.goHome(); assertFalse(s.view.search.isOpen)
+        s.key(android.view.KeyEvent.KEYCODE_SEARCH)
+        assertEquals("top:1", s.host.log.last())
+    }
+
+    @Test fun `binlerce rastgele tusta cokmez ve sonunda durulur`() {
+        val s = Stage(watch = 6)
+        val keys = intArrayOf(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_UP, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER, KEYCODE_BACK, KEYCODE_MENU)
+        val r = java.util.Random(7)
+        repeat(6000) { i ->
+            when {
+                i % 400 == 0 -> s.view.openSearch(s.entries.take(5)) {}
+                i % 151 == 0 -> s.view.setApps(s.entries.shuffled(r).take(r.nextInt(8)), s.entries.shuffled(r).take(r.nextInt(17)))
+                i % 97 == 0 -> s.view.setWatch(s.watchEntries.take(r.nextInt(7)))
+                i % 53 == 0 -> s.view.goHome()
+                r.nextInt(12) == 0 -> s.hold(KEYCODE_DPAD_CENTER)
+                else -> s.key(keys[r.nextInt(keys.size)])
+            }
+            if (s.host.log.lastOrNull()?.let { it.startsWith("open") || it.startsWith("watch") } == true) { s.view.resumeScene(); s.host.log.clear() }
+            if (i % 15 == 0) s.frame()
+        }
+        s.settle(); s.settle()
+        assertFalse(s.view.animating)
+        assertTrue(s.store.memoryBytes <= 10 * 1024 * 1024)
+    }
+
     private fun Stage.tap(x: Float, y: Float) {
         val t = android.os.SystemClock.uptimeMillis()
         val e = android.view.MotionEvent.obtain(t, t + 30, android.view.MotionEvent.ACTION_UP, x, y, 0)

@@ -175,7 +175,7 @@ class ForYou(private val ctx: Context, private val renderer: ArtRenderer, privat
 
         /**
          * Bağlantıyı başka uygulama yazdığı için yalnızca o uygulamanın kendi ekranına gitmesine izin verilir;
-         * aksi halde Dalga'nın yetkisiyle başka bir ekran açtırılabilirdi.
+         * aksi halde Eftv'nin yetkisiyle başka bir ekran açtırılabilirdi.
          */
         fun safeIntent(uri: String?, pkg: String): Intent? {
             val i = try {

@@ -2,24 +2,28 @@ package tv.dalga.launcher
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.media.tv.TvContract
 import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
+import android.net.Uri
+import android.os.Build
 
 class InputEntry(
     @JvmField val label: String,
     @JvmField val icon: Int,
     @JvmField val sub: String,
-    @JvmField val intent: Intent,
+    /** Tuner'da birden çok olabilir (karasal, uydu); HDMI ve AV'de tek. */
+    @JvmField val ids: List<String>,
+    /** HDMI ve AV'nin adresi; canlı yayında null, kanal listesinden seçilir. */
+    @JvmField val uri: Uri?,
 )
+
+class Channel(@JvmField val inputId: String, @JvmField val uri: Uri, @JvmField val number: String, @JvmField val name: String)
 
 /** TV'nin tuner ve HDMI girişleri. Üretici bunları Android'e bildirmiyorsa liste boş kalır ve satır hiç görünmez. */
 class Inputs(private val ctx: Context, private val onChange: () -> Unit) {
-    private val manager = try {
-        ctx.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
-    } catch (e: Exception) {
-        null
-    }
+    private val manager = manager(ctx)
 
     private val callback = object : TvInputManager.TvInputCallback() {
         override fun onInputStateChanged(inputId: String, state: Int) = onChange()
@@ -36,31 +40,30 @@ class Inputs(private val ctx: Context, private val onChange: () -> Unit) {
         val m = manager ?: return emptyList()
         return try {
             val infos = m.tvInputList.filter { !it.isHidden(ctx) }
-            val tuner = infos.any { it.type == TvInputInfo.TYPE_TUNER }
+            val tuners = infos.filter { it.type == TvInputInfo.TYPE_TUNER && !it.isPassthroughInput }.map { it.id }
             // CEC ile gelen cihaz, takılı olduğu HDMI girişinin altında ayrı bir giriş olarak bildirilir.
             val children = infos.filter { it.parentId != null }.associateBy { it.parentId }
+            val ports = infos.filter { it.isPassthroughInput && it.parentId == null }
+            // Bazı TV'ler boş girişlere de "beklemede" der; hepsi aynıysa bu bilgi bir şey anlatmaz.
+            val vague = ports.size > 1 && ports.all { m.getInputState(it.id) == TvInputManager.INPUT_STATE_CONNECTED_STANDBY }
             val result = ArrayList<InputEntry>()
-            if (tuner) result += InputEntry(
-                ctx.getString(R.string.input_live), R.drawable.ic_tv, ctx.getString(R.string.input_live_sub),
-                Intent(Intent.ACTION_VIEW, TvContract.Channels.CONTENT_URI),
-            )
-            infos.filter { it.isPassthroughInput && it.parentId == null }
-                .map { it to name(it) }
+            if (tuners.isNotEmpty()) {
+                result += InputEntry(ctx.getString(R.string.input_live), R.drawable.ic_tv, ctx.getString(R.string.input_live_sub), tuners, null)
+            }
+            ports.map { it to name(it) }
                 .sortedBy { it.second }
                 .mapTo(result) { (info, name) ->
                     val device = children[info.id]
-                    val state = m.getInputState(info.id)
                     val status = ctx.getString(
-                        when (state) {
-                            TvInputManager.INPUT_STATE_CONNECTED -> R.string.input_connected
-                            TvInputManager.INPUT_STATE_CONNECTED_STANDBY -> R.string.input_standby
+                        when {
+                            vague -> R.string.input_open
+                            m.getInputState(info.id) == TvInputManager.INPUT_STATE_CONNECTED -> R.string.input_connected
+                            m.getInputState(info.id) == TvInputManager.INPUT_STATE_CONNECTED_STANDBY -> R.string.input_standby
                             else -> R.string.input_disconnected
                         },
                     )
-                    InputEntry(
-                        name, R.drawable.ic_hdmi, device?.let(::name) ?: status,
-                        Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput((device ?: info).id)),
-                    )
+                    val id = (device ?: info).id
+                    InputEntry(name, iconOf(info.type), device?.let(::name) ?: status, listOf(id), TvContract.buildChannelUriForPassthroughInput(id))
                 }
             result
         } catch (e: Exception) {
@@ -69,6 +72,78 @@ class Inputs(private val ctx: Context, private val onChange: () -> Unit) {
         }
     }
 
+    private fun iconOf(type: Int) = when (type) {
+        TvInputInfo.TYPE_COMPOSITE, TvInputInfo.TYPE_SVIDEO, TvInputInfo.TYPE_SCART, TvInputInfo.TYPE_COMPONENT -> R.drawable.ic_av
+        else -> R.drawable.ic_hdmi
+    }
+
     private fun name(info: TvInputInfo): String =
         (info.loadCustomLabel(ctx) ?: info.loadLabel(ctx))?.toString()?.trim().orEmpty().ifEmpty { "HDMI" }
+
+    companion object {
+        private fun manager(ctx: Context) = try {
+            ctx.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
+        } catch (e: Exception) {
+            null
+        }
+
+        /**
+         * Girişi gösterebilen TV uygulamaları. Yalnızca TV ile gelenler: kanal adreslerini üstlenen dosya yöneticisi
+         * gibi ilgisiz uygulamalar da var.
+         */
+        fun viewers(ctx: Context, i: InputEntry): List<Intent> {
+            val view = Intent(Intent.ACTION_VIEW, i.uri ?: TvContract.Channels.CONTENT_URI)
+            return ctx.packageManager.queryIntentActivities(view, 0)
+                .map { it.activityInfo }
+                .filter { it.exported && it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
+                .map { Intent(view).setClassName(it.packageName, it.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        }
+
+        /** Girişleri sağlayan yazılımın TV'de simgesi olan uygulamaları; canlı yayın çoğunlukla bunlardan biridir. */
+        fun tvApps(ctx: Context, apps: List<AppEntry>): List<AppEntry> {
+            val owners = manager(ctx)?.tvInputList.orEmpty().mapTo(HashSet()) { it.serviceInfo.packageName }
+            return apps.filter { it.system && (it.pkg in owners || TV_APP.containsMatchIn(it.pkg)) }
+        }
+
+        private val TV_APP = Regex("livetv|tvcenter|tvplayer|tvsource|dtv|atv\\b")
+
+        /** Uygulamaların öneri satırları da kanal sayılır; yalnızca tuner'ların kanalları okunur. */
+        fun channels(ctx: Context, tuners: List<String>): List<Channel> {
+            val columns = arrayOf(
+                TvContract.Channels._ID, TvContract.Channels.COLUMN_DISPLAY_NUMBER, TvContract.Channels.COLUMN_DISPLAY_NAME,
+                TvContract.Channels.COLUMN_BROWSABLE,
+            )
+            val all = ArrayList<Pair<Boolean, Channel>>()
+            for (id in tuners) try {
+                ctx.contentResolver.query(TvContract.buildChannelsUriForInput(id), columns, null, null, null)?.use { c ->
+                    while (c.moveToNext()) all += (c.getInt(3) != 0) to
+                        Channel(id, TvContract.buildChannelUri(c.getLong(0)), c.getString(1).orEmpty(), c.getString(2).orEmpty())
+                }
+            } catch (e: Exception) {
+                // Kanal listesi bu yazılımda paylaşılmıyor.
+            }
+            // Kullanıcının gizlediği kanallar atlanır; TV bu bilgiyi hiç yazmıyorsa hepsi gösterilir.
+            val shown = all.filter { it.first }.ifEmpty { all }.map { it.second }
+            return shown.sortedWith(compareBy({ order(it.number) }, { it.name }))
+        }
+
+        /** "7", "12", "5-1" gibi numaraların sırası. */
+        private fun order(number: String): Int {
+            val parts = number.split('-', '.', ' ')
+            return (parts[0].toIntOrNull() ?: 99_999) * 1000 + (parts.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, 999)
+        }
+
+        /** Girişler açılmadığında nedenini bulmaya yarayan bilgiler: başlık ve değer. */
+        fun report(ctx: Context, apps: List<AppEntry>, entries: List<InputEntry>): List<Pair<String, String>> = buildList {
+            add("${Build.MANUFACTURER} ${Build.MODEL}" to "Android ${Build.VERSION.RELEASE} · ${Build.HARDWARE}")
+            add("Eftv ${BuildConfig.VERSION_NAME}" to if (ForYou.allowed(ctx)) "READ_TV_LISTINGS +" else "READ_TV_LISTINGS −")
+            for (e in entries) {
+                for (id in e.ids) add(e.label to id)
+                val by = viewers(ctx, e).map { it.component!!.flattenToShortString() }
+                if (by.isNotEmpty()) add("${e.label} →" to by.joinToString())
+                if (e.uri == null) add("${e.label} #" to channels(ctx, e.ids).size.toString())
+            }
+            for (a in tvApps(ctx, apps)) add(a.label to a.pkg)
+        }
+    }
 }

@@ -48,7 +48,7 @@ open class HomeView(
     enum class Section { TOP, DOCK, INPUTS, WATCH, GRID }
 
     /** Odaklanabilir bir öğe. f: odak miktarı; sınırlar son çizilen konumdur, fare ve dokunma için. */
-    private class Cell(@JvmField val app: AppEntry?, @JvmField val input: InputEntry? = null, @JvmField val watch: WatchEntry? = null, @JvmField val id: Int = 0) {
+    class Cell(@JvmField val app: AppEntry?, @JvmField val input: InputEntry? = null, @JvmField val watch: WatchEntry? = null, @JvmField val id: Int = 0) {
         @JvmField val art: Artwork? = app ?: watch
         @JvmField val f = Spring(0f, 22f)
         @JvmField val box = RectF()
@@ -80,6 +80,18 @@ open class HomeView(
     private val icons = Icons(resources)
     private val backdrop = Backdrop(hardware).apply { onReady = { invalidate() } }
     val panel = Panel(icons, art, TextPaint(titlePaint), TextPaint(boldPaint))
+    val search = SearchPane(
+        icons, TextPaint(titlePaint), TextPaint(boldPaint),
+        SearchPane.Words(
+            context.getString(R.string.search_hint), context.getString(R.string.search_recent), context.getString(R.string.search_results),
+            context.getString(R.string.search_none), context.getString(R.string.search_none_sub), context.getString(R.string.key_space),
+            context.getString(R.string.key_delete), context.getString(R.string.key_clear), context.getString(R.string.search_system),
+        ),
+        object : SearchPane.Cards {
+            override fun cell(a: Artwork) = Cell(a as? AppEntry, watch = a as? WatchEntry).also(::nameCard)
+            override fun draw(c: Canvas, cell: Cell, x: Float, y: Float, alpha: Float) = drawCard(c, cell, x + CARD_W / 2, y + CARD_H / 2, 0f, alpha)
+        },
+    )
 
     private var u = 2f
     private val src = Rect()
@@ -177,6 +189,7 @@ open class HomeView(
         if (section == Section.GRID && grid.isEmpty()) section = Section.DOCK
         if (dockApps.isNotEmpty()) intro.target = 1f
         measureLabels()
+        if (search.isOpen) search.refresh(searchable())
         focusChanged(false)
     }
 
@@ -185,6 +198,7 @@ open class HomeView(
         watch = list.map { w -> old.firstOrNull { it.watch === w } ?: Cell(null, watch = w) }
         watchIndex = watchIndex.coerceIn(0, max(0, watch.size - 1))
         if (section == Section.WATCH && watch.isEmpty()) section = Section.DOCK
+        if (search.isOpen) search.refresh(searchable())
         focusChanged(false)
     }
 
@@ -206,9 +220,10 @@ open class HomeView(
         focusChanged(false)
     }
 
-    fun setNetworkIcon(icon: Int) {
-        if (networkIcon == icon) return
+    fun setNetwork(icon: Int, label: String) {
         networkIcon = icon
+        top.firstOrNull { it.id == TOP_NETWORK }?.text = label
+        measureLabels()
         invalidate()
     }
 
@@ -228,16 +243,38 @@ open class HomeView(
         invalidate()
     }
 
-    fun focusedApp(): AppEntry? = when (section) {
-        Section.DOCK -> dock.getOrNull(dockIndex)?.app
-        Section.GRID -> grid.getOrNull(gridIndex)?.app
-        else -> null
+    fun focusedApp(): AppEntry? = if (search.isOpen) search.current?.app else current()?.app
+
+    // ---- Arama ----
+
+    /** [system]: yazılanla TV'nin kendi aramasını açar; TV'de arama yoksa null. */
+    fun openSearch(recents: List<AppEntry>, system: ((String) -> Unit)?) {
+        finishMove()
+        search.show(searchable(), recents, system)
+        searchChanged(true)
+    }
+
+    private fun searchable(): List<Artwork> = grid.mapNotNull { it.app } + watch.mapNotNull { it.watch }
+
+    private fun searchChanged(announce: Boolean) {
+        drift.target = if (search.inHits) 1f else 0.2f
+        @Suppress("DEPRECATION")
+        if (speak && announce) announceForAccessibility(search.spoken())
+        removeCallbacks(settleBackdrop)
+        postDelayed(settleBackdrop, 130)
+        invalidate()
+    }
+
+    private fun closeSearch() {
+        search.close()
+        focusChanged(true)
     }
 
     /** Ana Ekran tuşu: her şeyi kapat, başa dön. */
     fun goHome() {
         wake()
         panel.close()
+        search.close()
         finishMove()
         press.target = 0f
         section = Section.DOCK
@@ -265,6 +302,7 @@ open class HomeView(
     fun startMove(a: AppEntry) {
         val i = dock.indexOfFirst { it.app === a }
         if (i < 0) return
+        search.close()
         section = Section.DOCK
         dockIndex = i
         moving = true
@@ -294,7 +332,7 @@ open class HomeView(
         splash.target = 0f
         // Kutu hâlâ ekrandaysa uygulama onun içine kapanır, değilse yalnızca söner.
         val c = splashCell
-        if (c == null || c !== current()) splashFrom.setEmpty()
+        if (c == null || c !== if (search.isOpen) search.current else current()) splashFrom.setEmpty()
     }
 
     /** Açma başarısız oldu; ekranı geri getir. */
@@ -321,6 +359,7 @@ open class HomeView(
     private fun enterAmbient() {
         if (moving || splash.target == 1f) { wake(); return }
         panel.close()
+        search.close()
         toast.target = 0f
         ambient.target = 1f
         nextAmbient()
@@ -437,6 +476,10 @@ open class HomeView(
 
     private fun showBackdrop(force: Boolean) {
         if (width == 0 && !force || isAmbient) return
+        if (search.isOpen) {
+            search.light?.let { backdrop.show(palette, it) }
+            return
+        }
         // Üst çubuk ve girişlerde son uygulamanın ışığı kalır.
         val a = current()?.art ?: if (section == Section.TOP || section == Section.INPUTS) dock.getOrNull(dockIndex)?.app else null
         backdrop.show(palette, a)
@@ -461,6 +504,11 @@ open class HomeView(
             if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) launchFailed()
             return code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN && code != KeyEvent.KEYCODE_VOLUME_MUTE
         }
+        // Klavye ya da telefon kumandası bağlıysa doğrudan yazılabilir.
+        if (search.isOpen && !panel.isOpen) {
+            if (code == KeyEvent.KEYCODE_DEL) { search.erase(); searchChanged(false); return true }
+            if (e.unicodeChar > 0 && search.type(e.unicodeChar.toChar())) { searchChanged(false); return true }
+        }
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> return go(-1, 0)
             KeyEvent.KEYCODE_DPAD_RIGHT -> return go(1, 0)
@@ -476,6 +524,10 @@ open class HomeView(
                     press.target = 0f
                     longPress()
                 }
+                return true
+            }
+            KeyEvent.KEYCODE_SEARCH -> {
+                if (!search.isOpen) { panel.close(); host.top(TOP_SEARCH) }
                 return true
             }
             KeyEvent.KEYCODE_MENU -> {
@@ -511,6 +563,7 @@ open class HomeView(
     private fun back() {
         when {
             panel.isOpen -> panel.pop()
+            search.isOpen -> if (search.back()) searchChanged(true) else closeSearch()
             moving -> finishMove()
             section != Section.DOCK -> { section = Section.DOCK; focusChanged(true) }
             dockIndex != 0 -> { dockIndex = 0; focusChanged(true) }
@@ -520,6 +573,7 @@ open class HomeView(
 
     private fun longPress() {
         if (panel.isOpen || moving) return
+        if (search.isOpen) { search.hold(); searchChanged(false) }
         focusedApp()?.let { host.menu(it) }
         invalidate()
     }
@@ -534,27 +588,35 @@ open class HomeView(
             finishMove()
             return
         }
+        if (search.isOpen) {
+            playSoundEffect(SoundEffectConstants.CLICK)
+            val hit = search.click()
+            if (hit == null) searchChanged(false) else launch(hit)
+            return
+        }
         val cur = current() ?: return
         playSoundEffect(SoundEffectConstants.CLICK)
         when {
-            cur.app != null -> {
-                beginLaunch(cur)
-                host.open(cur.app)
-            }
-            cur.watch != null -> {
-                beginLaunch(cur)
-                host.open(cur.watch)
-            }
+            cur.art != null -> launch(cur)
             cur.input != null -> host.open(cur.input)
             cur.id == ADD -> host.addToDock()
             else -> host.top(cur.id)
         }
     }
 
+    private fun launch(cell: Cell) {
+        beginLaunch(cell)
+        if (cell.app != null) host.open(cell.app) else host.open(cell.watch!!)
+    }
+
     private fun go(dx: Int, dy: Int): Boolean {
         if (panel.isOpen) {
             if (dy != 0 && panel.move(dy)) sound(dx, dy)
             invalidate()
+            return true
+        }
+        if (search.isOpen) {
+            if (search.move(dx, dy)) { sound(dx, dy); searchChanged(true) }
             return true
         }
         if (moving) {
@@ -641,6 +703,13 @@ open class HomeView(
             invalidate()
             return true
         }
+        if (search.isOpen) {
+            if (search.select(x, y, e.x, e.y)) {
+                searchChanged(true)
+                if (e.eventTime - e.downTime >= LONG_PRESS_MS) longPress() else click()
+            }
+            return true
+        }
         if (moving) { finishMove(); return true }
         for (s in Section.entries) {
             val cells = cells(s)
@@ -696,11 +765,14 @@ open class HomeView(
         for (c in top) c.textW = boldPaint.measureText(c.text) / u
         boldPaint.textSize = 14 * u
         for (c in inputs) { c.text = c.input!!.label; c.textW = boldPaint.measureText(c.text) / u }
+        for (c in grid) nameCard(c)
+    }
+
+    /** Kartın altında görünecek adı, kart genişliğine sığdırır. */
+    private fun nameCard(c: Cell) {
         bodyPaint.textSize = 12.5f * u
-        for (c in grid) {
-            c.text = TextUtils.ellipsize(c.app!!.label, bodyPaint, CARD_W * u, TextUtils.TruncateAt.END).toString()
-            c.textW = bodyPaint.measureText(c.text) / u
-        }
+        c.text = TextUtils.ellipsize(c.app?.label ?: c.watch!!.title, bodyPaint, CARD_W * u, TextUtils.TruncateAt.END).toString()
+        c.textW = bodyPaint.measureText(c.text) / u
     }
 
     private var heroShown = ""
@@ -749,6 +821,7 @@ open class HomeView(
         on = step(grid, dt) or on
         on = backdrop.step(dt, motion) or on
         on = panel.step(dt, motion) or on
+        on = search.step(dt, motion) or on
         return on
     }
 
@@ -805,12 +878,22 @@ open class HomeView(
         val cover = splash.value
         // Tamamen örtülü sahne çizilmez; açılış ve bekleme ekranı bu yüzden normal ekrandan ucuzdur.
         if (calm < 0.999f && cover < 0.999f) {
-            drawHome(c)
+            val find = search.open.value.coerceIn(0f, 1f)
+            if (find < 0.999f) drawHome(c)
+            if (find > 0.002f) drawSearch(c, find)
             panel.draw(c, u, width.toFloat(), height.toFloat(), palette, backdrop, backdropAt)
         }
         if (calm > 0.002f) drawAmbient(c, calm)
         if (cover > 0.002f) drawSplash(c, cover.coerceAtMost(1f))
         drawToast(c)
+    }
+
+    private fun drawSearch(c: Canvas, t: Float) {
+        if (t < 0.999f) drawBackdrop(c, (t * 255).toInt())
+        fill.color = 0xFF000000.toInt()
+        fill.alpha = (t * 84).toInt()
+        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fill)
+        search.draw(c, u, palette, backdrop, backdropAt, t, press.value)
     }
 
     private fun drawHome(c: Canvas) {
@@ -976,7 +1059,9 @@ open class HomeView(
         for (i in top.indices.reversed()) {
             val cell = top[i]
             val f = cell.f.value.coerceIn(0f, 1f)
-            val w = PILL + (cell.textW + 12f) * f
+            // Ağ durumu üstüne gelmeden de okunur.
+            val label = if (cell.id == TOP_NETWORK) 1f else f
+            val w = PILL + (cell.textW + 12f) * label
             val left = right - w
             cell.box.set(left * u, (TOP_CY - PILL / 2) * u, right * u, (TOP_CY + PILL / 2) * u)
             fill.color = if (f > 0.5f) palette.focus else palette.text
@@ -986,15 +1071,14 @@ open class HomeView(
             val ink = if (f > 0.5f) palette.onFocus else palette.text
             val icon = when (cell.id) {
                 TOP_SEARCH -> R.drawable.ic_search
-                TOP_CLEAN -> R.drawable.ic_clean
                 TOP_NETWORK -> networkIcon
                 else -> R.drawable.ic_settings
             }
             icons.draw(c, icon, (left + PILL / 2) * u, TOP_CY * u, 19 * u, ink, (fade * 255).toInt())
-            if (f > 0.5f) {
+            if (label > 0.5f) {
                 boldPaint.textSize = 13 * u
-                boldPaint.color = palette.onFocus
-                boldPaint.alpha = ((f - 0.5f) * 2 * 255 * fade).toInt()
+                boldPaint.color = ink
+                boldPaint.alpha = ((label - 0.5f) * 2 * 255 * fade).toInt()
                 c.drawText(cell.text, (left + PILL - 3f) * u, (TOP_CY + 4.6f) * u, boldPaint)
             }
             right = left - 10f
@@ -1174,30 +1258,31 @@ open class HomeView(
     private fun firstCard() = min(((camera.value - gridTop() - 20f) / PITCH).toInt().coerceAtLeast(0) * COLS, grid.size)
     private fun lastCard() = min((((camera.value + 540f - gridTop()) / PITCH).toInt() + 1) * COLS, grid.size)
 
-    private fun gridCard(c: Canvas, i: Int, gt: Float) {
-        val cell = grid[i]
-        val a = cell.app!!
+    private fun gridCard(c: Canvas, i: Int, gt: Float) =
+        drawCard(c, grid[i], MX + (i % COLS) * (CARD_W + CARD_GAP) + CARD_W / 2, gt + (i / COLS) * PITCH + CARD_H / 2, camera.value, 1f)
+
+    /** Izgara ve arama sonucu kartı. [cam]: tuvalin o anki dikey kayması, dokunma alanı için. */
+    private fun drawCard(c: Canvas, cell: Cell, cx: Float, cy: Float, cam: Float, alpha: Float) {
+        val a = cell.art!!
         val f = cell.f.value.coerceIn(0f, 1.05f)
         val s = 1f + 0.08f * f - 0.05f * press.value * f
         val w = CARD_W * s
         val h = CARD_H * s
-        val cx = MX + (i % COLS) * (CARD_W + CARD_GAP) + CARD_W / 2
-        val cy = gt + (i / COLS) * PITCH + CARD_H / 2
         val left = cx - w / 2
         val topY = cy - h / 2
-        cell.box.set(left * u, (topY - camera.value) * u, (left + w) * u, (topY + h - camera.value) * u)
-        if (f > 0.02f) drawGlow(c, left, topY, w, h, a.color, f)
+        cell.box.set(left * u, (topY - cam) * u, (left + w) * u, (topY + h - cam) * u)
+        if (f > 0.02f) drawGlow(c, left, topY, w, h, a.color, f * alpha)
         c.save()
         c.translate(left * u, topY * u)
-        drawArt(c, a, ArtStore.Kind.CARD, w * u, h * u, 13 * u, 1f)
-        drawEdge(c, 0f, 0f, w * u, h * u, 13 * u, 1f)
-        if (f > 0.02f) drawRing(c, w, h, 13f, f)
+        drawArt(c, a, ArtStore.Kind.CARD, w * u, h * u, 13 * u, alpha)
+        drawEdge(c, 0f, 0f, w * u, h * u, 13 * u, alpha)
+        if (f > 0.02f) drawRing(c, w, h, 13f, f * alpha)
         c.restore()
         // Ad yalnızca odaktaki kartın altında; diğerlerinde kartın kendisi zaten söylüyor.
         if (f > 0.02f) {
             bodyPaint.textSize = 12.5f * u
             bodyPaint.color = palette.text
-            bodyPaint.alpha = (f.coerceAtMost(1f) * 255).toInt()
+            bodyPaint.alpha = (f.coerceAtMost(1f) * alpha * 255).toInt()
             c.drawText(cell.text, (cx - cell.textW / 2) * u, (cy + CARD_H / 2 + 18f + 4f * f) * u, bodyPaint)
         }
     }
@@ -1265,9 +1350,8 @@ open class HomeView(
 
     companion object {
         const val TOP_SEARCH = 1
-        const val TOP_CLEAN = 2
-        const val TOP_NETWORK = 3
-        const val TOP_SETTINGS = 4
+        const val TOP_NETWORK = 2
+        const val TOP_SETTINGS = 3
         private const val ADD = 99
         private const val LONG_PRESS_MS = 450L
         private const val AMBIENT_AFTER_MS = 180_000L
@@ -1285,9 +1369,9 @@ open class HomeView(
         private const val CHIP_H = 38f
         private const val CHIP_GAP = 10f
         private const val COLS = 5
-        private const val CARD_W = 160f
-        private const val CARD_H = 90f
+        const val CARD_W = 160f
+        const val CARD_H = 90f
         private const val CARD_GAP = 16f
-        private const val PITCH = 118f
+        const val PITCH = 118f
     }
 }

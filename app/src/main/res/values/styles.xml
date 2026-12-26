@@ -2,7 +2,7 @@
 <resources>
     <color name="boot">#06141B</color>
     <color name="icon_bg">#0B2A35</color>
-    <style name="Dalga" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+    <style name="Eftv" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@color/boot</item>
         <item name="android:colorBackground">@color/boot</item>
         <item name="android:windowAnimationStyle">@null</item>

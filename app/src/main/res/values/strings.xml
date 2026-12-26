@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Dalga</string>
+    <string name="app_name">Eftv</string>
 
     <string name="top_search">Ara</string>
-    <string name="top_clean">Belleği temizle</string>
-    <string name="top_network">Ağ</string>
     <string name="top_settings">Ayarlar</string>
 
     <string name="all_apps">Tüm uygulamalar</string>
@@ -45,9 +43,9 @@
     <string name="set_hidden_none">Gizli uygulama yok</string>
     <string name="set_hidden_sub">Geri getirmek için seç</string>
     <string name="set_default">Varsayılan ana ekran yap</string>
-    <string name="set_default_on">Dalga varsayılan ana ekran</string>
+    <string name="set_default_on">Eftv varsayılan ana ekran</string>
     <string name="set_guard">Ana ekran koruması</string>
-    <string name="set_guard_sub">TV\'nin arayüzü yerine Dalga açılır</string>
+    <string name="set_guard_sub">TV\'nin arayüzü yerine Eftv açılır</string>
     <string name="set_stock">TV\'nin kendi arayüzünü aç</string>
     <string name="set_about">Sürüm %s</string>
     <string name="on">Açık</string>
@@ -67,8 +65,8 @@
     <string name="msg_no_stock">TV\'nin kendi arayüzü bulunamadı</string>
     <string name="msg_dock_empty">Eklenecek başka uygulama yok</string>
 
-    <string name="guard_label">Dalga ana ekran koruması</string>
-    <string name="guard_description">Ana ekran tuşuna basıldığında TV\'nin kendi arayüzü yerine Dalga\'yı açar. Yalnızca TV\'nin ana ekranının açılıp açılmadığına bakar; ekran içeriğini okumaz.</string>
+    <string name="guard_label">Eftv ana ekran koruması</string>
+    <string name="guard_description">Ana ekran tuşuna basıldığında TV\'nin kendi arayüzü yerine Eftv\'yi açar. Yalnızca TV\'nin ana ekranının açılıp açılmadığına bakar; ekran içeriğini okumaz.</string>
     <string name="for_you">Senin için</string>
     <string name="minutes_left">%d dk kaldı</string>
     <string name="set_foryou">Senin için satırı</string>
@@ -77,4 +75,36 @@
     <string name="set_ambient">Bekleme ekranı</string>
     <string name="set_ambient_sub">3 dakika dokunulmazsa büyük saat</string>
     <string name="msg_no_permission">İzin verilmediği için öneriler gösterilemiyor</string>
+    <string name="search_hint">Uygulama ya da içerik ara</string>
+    <string name="search_recent">Son açılanlar</string>
+    <string name="search_results">Sonuçlar</string>
+    <string name="search_none">Sonuç yok</string>
+    <string name="search_none_sub">Daha az harfle dene ya da son harfi sil</string>
+    <string name="search_system">TV\'nin aramasında ara</string>
+    <string name="key_space">Boşluk</string>
+    <string name="key_delete">Sil</string>
+    <string name="key_clear">Temizle</string>
+    <string name="set_home_key">Ana Ekran tuşu</string>
+    <string name="set_home_key_sub">TV seçilirse tuş yine TV\'nin arayüzünü açar</string>
+    <string name="home_key_tv">TV</string>
+    <string name="msg_home_key_tv">Ana Ekran tuşu artık TV\'nin kendi arayüzünü açar</string>
+    <string name="msg_home_key_eftv">Ana Ekran tuşu artık Eftv için hazır</string>
+    <string name="msg_stepped_aside">Eftv üst üste kapandı, Ana Ekran tuşu TV\'ye bırakıldı</string>
+    <string name="input_open">Bu girişe geç</string>
+    <string name="live_no_picture">Görüntü gelmedi · Diğer yollar için Tamam</string>
+    <string name="live_no_signal">Sinyal yok</string>
+    <string name="live_weak">Sinyal zayıf</string>
+    <string name="live_audio">Yalnızca ses</string>
+    <string name="live_blocked">Bu yayın çocuk kilidiyle kapalı</string>
+    <string name="live_no_channel">Bu numarada kanal yok</string>
+    <string name="live_failed">TV bu girişi açmadı, başka bir yol seç</string>
+    <string name="live_with_app">Bu uygulamayla aç</string>
+    <string name="live_with_stock">TV\'nin kendi arayüzünde aç</string>
+    <string name="live_with_stock_sub">Girişi oradan seç; dönmek için Ana Ekran\'a bas</string>
+    <string name="live_retry">Yeniden dene</string>
+    <string name="set_report">Giriş bilgileri</string>
+    <string name="set_report_sub">HDMI ya da canlı TV açılmıyorsa gerekir</string>
+    <string name="net_wifi">Wi-Fi bağlı</string>
+    <string name="net_cable">Kablo bağlı</string>
+    <string name="net_none">Bağlı değil</string>
 </resources>

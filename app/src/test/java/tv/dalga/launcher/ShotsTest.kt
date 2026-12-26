@@ -1,5 +1,6 @@
 package tv.dalga.launcher
 
+import android.graphics.Bitmap
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
@@ -66,6 +67,19 @@ class ShotsTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper(181, java.util.concurrent.TimeUnit.SECONDS)
         s.settle(); s.shot("a1-bekleme")
         s.view.setClock("21:43", "26 Aralık Cumartesi"); s.settle(); s.shot("a2-bekleme")
+    }
+
+    @Test fun search() {
+        val s = Stage(watch = 6)
+        s.view.openSearch(s.entries.take(9)) {}
+        s.settle(); s.shot("s1-arama")
+        s.view.search.type('t'); s.key(android.view.KeyEvent.KEYCODE_DPAD_DOWN, 3); s.settle(); s.shot("s2-harf")
+        s.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT, 7); s.settle(); s.shot("s3-sonuc")
+        s.key(android.view.KeyEvent.KEYCODE_BACK); "zq".forEach(s.view.search::type); s.settle(); s.shot("s4-yok")
+        val d = s.activity.getDrawable(R.drawable.banner)!!
+        val b = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, 640, 360); d.draw(android.graphics.Canvas(b))
+        java.io.File("build/shots/banner.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun themes() {

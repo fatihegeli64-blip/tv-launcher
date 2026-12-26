@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Dalga</string>
+    <string name="app_name">Eftv</string>
 
     <string name="top_search">Search</string>
-    <string name="top_clean">Free up memory</string>
-    <string name="top_network">Network</string>
     <string name="top_settings">Settings</string>
 
     <string name="all_apps">All apps</string>
@@ -45,9 +43,9 @@
     <string name="set_hidden_none">No hidden apps</string>
     <string name="set_hidden_sub">Select one to bring it back</string>
     <string name="set_default">Make default home screen</string>
-    <string name="set_default_on">Dalga is the default home screen</string>
+    <string name="set_default_on">Eftv is the default home screen</string>
     <string name="set_guard">Home screen guard</string>
-    <string name="set_guard_sub">Opens Dalga instead of the TV\'s home</string>
+    <string name="set_guard_sub">Opens Eftv instead of the TV\'s home</string>
     <string name="set_stock">Open the TV\'s own home screen</string>
     <string name="set_about">Version %s</string>
     <string name="on">On</string>
@@ -67,8 +65,8 @@
     <string name="msg_no_stock">Couldn\'t find the TV\'s own home screen</string>
     <string name="msg_dock_empty">No more apps to add</string>
 
-    <string name="guard_label">Dalga home screen guard</string>
-    <string name="guard_description">Opens Dalga instead of the TV\'s own home screen when you press Home. It only checks whether the TV\'s home screen has opened; it doesn\'t read what is on screen.</string>
+    <string name="guard_label">Eftv home screen guard</string>
+    <string name="guard_description">Opens Eftv instead of the TV\'s own home screen when you press Home. It only checks whether the TV\'s home screen has opened; it doesn\'t read what is on screen.</string>
     <string name="for_you">For you</string>
     <string name="minutes_left">%d min left</string>
     <string name="set_foryou">For you row</string>
@@ -77,4 +75,36 @@
     <string name="set_ambient">Ambient screen</string>
     <string name="set_ambient_sub">Large clock after 3 idle minutes</string>
     <string name="msg_no_permission">Can\'t show picks without permission</string>
+    <string name="search_hint">Search apps or shows</string>
+    <string name="search_recent">Recently opened</string>
+    <string name="search_results">Results</string>
+    <string name="search_none">No results</string>
+    <string name="search_none_sub">Try fewer letters, or delete the last one</string>
+    <string name="search_system">Search with the TV</string>
+    <string name="key_space">Space</string>
+    <string name="key_delete">Delete</string>
+    <string name="key_clear">Clear</string>
+    <string name="set_home_key">Home button</string>
+    <string name="set_home_key_sub">Choose TV to open the TV\'s own home again</string>
+    <string name="home_key_tv">TV</string>
+    <string name="msg_home_key_tv">The Home button now opens the TV\'s own home</string>
+    <string name="msg_home_key_eftv">The Home button is ready for Eftv</string>
+    <string name="msg_stepped_aside">Eftv kept closing, so the Home button was handed back to the TV</string>
+    <string name="input_open">Switch to this input</string>
+    <string name="live_no_picture">No picture · Press OK for other ways</string>
+    <string name="live_no_signal">No signal</string>
+    <string name="live_weak">Weak signal</string>
+    <string name="live_audio">Audio only</string>
+    <string name="live_blocked">Blocked by parental controls</string>
+    <string name="live_no_channel">No channel with this number</string>
+    <string name="live_failed">The TV refused. Choose another way</string>
+    <string name="live_with_app">Open with this app</string>
+    <string name="live_with_stock">Open in the TV\'s own home</string>
+    <string name="live_with_stock_sub">Pick the input there; press Home to come back</string>
+    <string name="live_retry">Try again</string>
+    <string name="set_report">Input details</string>
+    <string name="set_report_sub">Needed when HDMI or live TV does not open</string>
+    <string name="net_wifi">Wi-Fi connected</string>
+    <string name="net_cable">Cable connected</string>
+    <string name="net_none">Not connected</string>
 </resources>

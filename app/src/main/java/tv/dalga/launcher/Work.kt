@@ -12,13 +12,13 @@ object Work {
     val main = Handler(Looper.getMainLooper())
 
     /** Paket tarama, ayar sorguları. */
-    val io: ThreadPoolExecutor = single("dalga-io", LinkedBlockingDeque())
+    val io: ThreadPoolExecutor = single("eftv-io", LinkedBlockingDeque())
 
     /** Afiş indirme. Yavaş ağ paket taramasını bekletmesin diye ayrı; iş bitince iş parçacığı kapanır. */
-    val net: ThreadPoolExecutor = single("dalga-net", LinkedBlockingDeque())
+    val net: ThreadPoolExecutor = single("eftv-net", LinkedBlockingDeque())
 
     /** Kart ve arka plan çizimi. En son istenen ilk işlenir: ekranda şu an görünen odur. */
-    val art: ThreadPoolExecutor = single("dalga-art", object : LinkedBlockingDeque<Runnable>() {
+    val art: ThreadPoolExecutor = single("eftv-art", object : LinkedBlockingDeque<Runnable>() {
         override fun offer(e: Runnable) = offerFirst(e)
     })
 

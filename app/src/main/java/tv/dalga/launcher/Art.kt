@@ -12,6 +12,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
+import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -20,8 +21,10 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.text.TextPaint
 import android.text.TextUtils
+import android.util.DisplayMetrics
 import java.io.File
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Ekrana hazır bir kart. Köşe yuvarlama shader ile yapılır, ayrıca kırpma katmanı gerekmez. */
@@ -56,9 +59,18 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
     private val pm = ctx.packageManager
 
     protected open fun icon(a: AppEntry): Drawable? = try {
-        val own = pm.getActivityIcon(ComponentName(a.pkg, a.cls))
+        val cn = ComponentName(a.pkg, a.cls)
+        val info = pm.getActivityInfo(cn, 0)
+        val own = sharp(a.pkg, info.iconResource) ?: pm.getActivityIcon(cn)
         // Bazı TV uygulamaları ikon yerine de geniş afişini verir; kare kutuda paketin kendi ikonu daha iyi durur.
-        if (!isWide(own)) own else pm.getApplicationIcon(a.pkg).takeIf { !isWide(it) } ?: own
+        if (isWide(own)) sharp(a.pkg, info.applicationInfo.icon)?.takeIf { !isWide(it) } ?: own else own
+    } catch (e: Exception) {
+        null
+    }
+
+    /** TV'ler düşük yoğunluk bildirir ve ikonun küçük kopyası gelir; kutuyu doldurunca bulanık durur. En büyüğünü iste. */
+    private fun sharp(pkg: String, id: Int): Drawable? = try {
+        if (id == 0) null else pm.getResourcesForApplication(pkg).getDrawableForDensity(id, DisplayMetrics.DENSITY_XXXHIGH, null)
     } catch (e: Exception) {
         null
     }
@@ -111,11 +123,46 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
         plate(c, a.color, s, s)
         val icon = icon(a)
         when {
-            icon is AdaptiveIconDrawable -> drawFull(icon, c, s, s)
-            icon != null -> centered(icon, c, s / 2, s / 2, s * 0.62f)
-            else -> monogram(c, a.label, s, s)
+            icon == null -> monogram(c, a.label, s, s)
+            !drawEdgeToEdge(icon, c, s) -> centered(icon, c, s / 2, s / 2, s * 0.62f)
         }
         return b
+    }
+
+    /** İkonun kendi zemini varsa alanı onunla doldurur. Saydam zeminli logoda bir şey çizmez, false döner. */
+    private fun drawEdgeToEdge(icon: Drawable, c: Canvas, size: Float): Boolean {
+        if (icon is AdaptiveIconDrawable) {
+            drawFull(icon, c, size, size)
+            return true
+        }
+        val n = 96
+        val probe = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        centered(icon, Canvas(probe), n / 2f, n / 2f, n.toFloat())
+        val px = IntArray(n * n)
+        probe.getPixels(px, 0, n, 0, 0, n, n)
+        probe.recycle()
+        val box = ownPlate(px, n) ?: return false
+        if (box.width() > box.height() * 1.2f) {
+            // Yalnızca geniş afişi olan uygulama: afiş enine sığar, üstü ve altı afişin kenar rengiyle sürer.
+            val p = Paint()
+            p.color = edge(px, n, box, box.top + 1)
+            c.drawRect(0f, 0f, size, size / 2, p)
+            p.color = edge(px, n, box, box.bottom - 2)
+            c.drawRect(0f, size / 2, size, size, p)
+            centered(icon, c, size / 2, size / 2, size)
+            return true
+        }
+        // Alttaki büyük kopya, ikonun yuvarlak köşelerinden açıkta kalan yeri kendi kenar rengiyle kapatır.
+        for (zoom in floatArrayOf(1.2f, 1.03f)) {
+            val k = size * zoom / min(box.width(), box.height())
+            c.save()
+            c.clipRect(0f, 0f, size, size)
+            c.translate(size / 2 - box.exactCenterX() * k, size / 2 - box.exactCenterY() * k)
+            c.scale(k, k)
+            centered(icon, c, n / 2f, n / 2f, n.toFloat())
+            c.restore()
+        }
+        return true
     }
 
     /** İndirilmiş afişi en fazla gereken boyutta açar. */
@@ -180,15 +227,13 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
         }
         val size = fh * 0.46f
         val left = fw * 0.09f
-        val icon = icon(a)
-        if (icon is AdaptiveIconDrawable) {
+        icon(a)?.let { icon ->
             c.save()
             c.translate(left, (fh - size) / 2)
             c.clipPath(Path().apply { addRoundRect(0f, 0f, size, size, size * .24f, size * .24f, Path.Direction.CW) })
-            drawFull(icon, c, size, size)
+            val full = drawEdgeToEdge(icon, c, size)
             c.restore()
-        } else if (icon != null) {
-            centered(icon, c, left + size / 2, fh / 2, size)
+            if (!full) centered(icon, c, left + size / 2, fh / 2, size)
         }
         label(c, a.label, left + size + fw * 0.06f, fh / 2, fw * 0.95f, fh * 0.15f, inkOn(a.color))
         return b
@@ -250,6 +295,30 @@ open class ArtRenderer(private val ctx: Context, private val font: Typeface) {
     }
 
     companion object {
+        /** Afişin [y] satırının ortalama rengi. */
+        private fun edge(px: IntArray, n: Int, box: Rect, y: Int): Int {
+            val row = IntArray(box.width() / 2) { px[y * n + box.left + box.width() / 4 + it] }
+            return Color.rgb(row.sumOf { Color.red(it) } / row.size, row.sumOf { Color.green(it) } / row.size, row.sumOf { Color.blue(it) } / row.size)
+        }
+
+        /** n x n ikonda, kenarları dolu bir dikdörtgen varsa (köşeleri yuvarlak olabilir) sınırları; daire ve serbest biçimde null. */
+        fun ownPlate(px: IntArray, n: Int): Rect? {
+            fun solid(x: Int, y: Int) = px[y * n + x] ushr 24 >= 200
+            val r = Rect(n, n, 0, 0)
+            var count = 0
+            for (y in 0 until n) for (x in 0 until n) if (solid(x, y)) {
+                count++
+                r.left = min(r.left, x); r.right = max(r.right, x + 1)
+                r.top = min(r.top, y); r.bottom = max(r.bottom, y + 1)
+            }
+            val w = r.width()
+            val h = r.height()
+            if (min(w, h) < n / 2 || h > w * 1.2f || count < w * h * 0.86f) return null
+            for (i in w / 4..w * 3 / 4) if (!solid(r.left + i, r.top + 2) || !solid(r.left + i, r.bottom - 3)) return null
+            for (i in h / 4..h * 3 / 4) if (!solid(r.left + 2, r.top + i) || !solid(r.right - 3, r.top + i)) return null
+            return r
+        }
+
         fun mix(a: Int, b: Int, t: Float): Int {
             val r = Color.red(a) + (Color.red(b) - Color.red(a)) * t
             val g = Color.green(a) + (Color.green(b) - Color.green(a)) * t
@@ -317,9 +386,16 @@ class ArtStore(
 ) {
     enum class Kind { TILE, CARD }
 
-    private val dir = File(ctx.cacheDir, "art").apply { mkdirs() }
+    private val dir = File(ctx.cacheDir, DIR).apply { mkdirs() }
     private val loaded = ArrayList<Artwork>()
     private var tick = 0L
+
+    init {
+        // Kart çizimi değiştiğinde klasör adı da değişir; öncekiler bir daha okunmaz.
+        val old = File(ctx.cacheDir, "art")
+        Work.io.execute { old.deleteRecursively() }
+    }
+
     private var tileSize = 0
     private var cardW = 0
     private var cardH = 0
@@ -444,7 +520,8 @@ class ArtStore(
         }
     }
 
-    private companion object {
-        const val MAX_BYTES = 10 * 1024 * 1024
+    companion object {
+        const val DIR = "art2"
+        private const val MAX_BYTES = 10 * 1024 * 1024
     }
 }

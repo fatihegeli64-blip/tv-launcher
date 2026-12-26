@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem Dalga'yi TV'ye kurar ve ana ekran yapar.
+rem Eftv'yi TV'ye kurar ve ana ekran yapar.
 rem Kullanim: scripts\kur.bat TV-IP [apk]
 setlocal
 if "%~1"=="" (
@@ -23,7 +23,7 @@ adb -s %TV% shell pm grant %PKG% android.permission.READ_TV_LISTINGS >nul 2>&1
 
 echo Makine koduna derleniyor, birkac dakika surebilir...
 adb -s %TV% shell cmd package compile -m speed -f %PKG%
-adb -s %TV% shell cmd package set-home-activity %PKG%/.HomeActivity
+adb -s %TV% shell cmd package set-home-activity %PKG%/.Home | findstr Success >nul || echo Ana Ekran tusu TV'ye birakilmis gorunuyor. Geri almak icin: Eftv, Ayarlar, Ana Ekran tusu
 
 rem TV'nin launcher'i oncelikliyse ustteki komut "Success" der ama etkisi olmaz. Sonuca bak.
 adb -s %TV% shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | findstr /b /c:"%PKG%/" >nul

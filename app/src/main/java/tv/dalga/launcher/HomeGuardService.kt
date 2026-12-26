@@ -8,7 +8,7 @@ import android.view.accessibility.AccessibilityEvent
 
 /**
  * Bazı TV yazılımları Ana Ekran tuşunu varsayılan launcher'a değil doğrudan kendi arayüzüne bağlar. Bu isteğe bağlı
- * servis yalnızca o arayüzün paketinden gelen "pencere açıldı" olayını dinler ve Dalga'yı öne getirir.
+ * servis yalnızca o arayüzün paketinden gelen "pencere açıldı" olayını dinler ve Eftv'yi öne getirir.
  */
 class HomeGuardService : AccessibilityService() {
     private var homes = emptySet<String>()
@@ -21,12 +21,14 @@ class HomeGuardService : AccessibilityService() {
             packageNames = others.map { it.packageName }.distinct().ifEmpty { listOf(packageName) }.toTypedArray()
         }
         // TV açılırken üreticinin ekranı bu servisten önce gelir; o pencerenin olayı kaçmıştır ve üstüne Ana Ekran'a
-        // basmak yeni olay üretmez. Yalnızca her açılışın ilk bağlantısında öne geç: servis sonradan yeniden
+        // basmak yeni olay üretmez. Eftv güncellenirken de aynısı olur, çünkü servis o sırada kapalıdır.
+        // Yalnızca her açılışın ve her sürümün ilk bağlantısında öne geç: servis sonradan yeniden
         // başlatılırsa izlenen film bölünmesin.
-        val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, 0)
+        val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, 0) * 1000 + BuildConfig.VERSION_CODE
         val prefs = Prefs(this)
         if (prefs.guardedBoot != boot) {
             prefs.guardedBoot = boot
+            if (!Device.ownsHomeKey(this)) return
             comeForward()
         }
     }
@@ -35,7 +37,7 @@ class HomeGuardService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         // Üreticinin aynı paketteki ayar ya da kaynak seçim ekranlarına dokunma, yalnızca ana ekranını yakala.
         if (event.className?.toString() !in homes) return
-        if (SystemClock.elapsedRealtime() < allowUntil) return
+        if (SystemClock.elapsedRealtime() < allowUntil || !Device.ownsHomeKey(this)) return
         comeForward()
     }
 

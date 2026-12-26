@@ -1,0 +1,47 @@
+package tv.dalga.launcher
+
+import android.content.Context
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
+class CrashGuardTest {
+    private val ctx: Context = RuntimeEnvironment.getApplication()
+    private val art = File(ctx.cacheDir, "${ArtStore.DIR}/x")
+
+    @Test fun `ikinci cokmede onbellek silinir, ucuncude ana ekran tusu TV'ye birakilir`() {
+        art.parentFile!!.mkdirs(); art.writeText("bozuk")
+        CrashGuard.record(ctx, 100_000)
+        assertTrue(art.exists())
+        CrashGuard.record(ctx, 110_000)
+        assertFalse(art.exists())
+        assertTrue(Device.ownsHomeKey(ctx))
+        CrashGuard.record(ctx, 120_000)
+        assertFalse(Device.ownsHomeKey(ctx))
+        assertTrue(Prefs(ctx).steppedAside)
+        Device.setHomeKey(ctx, true)
+        assertTrue(Device.ownsHomeKey(ctx))
+    }
+
+    @Test fun `seyrek cokmeler sayilmaz`() {
+        for (i in 1..6) CrashGuard.record(ctx, i * 90_000L)
+        assertTrue(Device.ownsHomeKey(ctx))
+        assertEquals(1, Prefs(ctx).crashes.size)
+    }
+
+    @Test fun `bozuk ayar dosyasi acilisi engellemez`() {
+        ctx.getSharedPreferences("dalga", Context.MODE_PRIVATE).edit().putString("crashes", "x,,9").putString("theme", "yok").putString("dock", "\n\n").commit()
+        val p = Prefs(ctx)
+        assertEquals(listOf(9L), p.crashes)
+        assertEquals(Palette.all[0].id, p.palette.id)
+        assertEquals(emptyList<String>(), p.dock)
+    }
+}

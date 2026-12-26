@@ -3,6 +3,7 @@ package tv.dalga.launcher
 import android.content.Context
 
 class Prefs(ctx: Context) {
+    // Dosya adı uygulamanın eski adından kalma; değişirse kurulu cihazlarda ayarlar sıfırlanır.
     private val sp = ctx.getSharedPreferences("dalga", Context.MODE_PRIVATE)
 
     var palette: Palette
@@ -25,10 +26,25 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("ambient", true)
         set(v) = sp.edit().putBoolean("ambient", v).apply()
 
-    /** Korumanın öne geçtiği son TV açılışı. */
+    /** Korumanın öne geçtiği son TV açılışı ve o andaki sürüm. */
     var guardedBoot: Int
         get() = sp.getInt("guarded_boot", -1)
         set(v) = sp.edit().putInt("guarded_boot", v).apply()
+
+    /** Canlı yayında en son izlenen kanalın adresi. */
+    var lastChannel: String?
+        get() = sp.getString("channel", null)
+        set(v) = sp.edit().putString("channel", v).apply()
+
+    /** Son çökmelerin zamanları. Süreç kapanmak üzereyken yazıldığı için diske hemen işlenir. */
+    var crashes: List<Long>
+        get() = sp.getString("crashes", null).orEmpty().split(',').mapNotNull(String::toLongOrNull)
+        set(v) { sp.edit().putString("crashes", v.joinToString(",")).commit() }
+
+    /** Üst üste çökme yüzünden Ana Ekran tuşu TV'ye bırakıldı ve kullanıcıya henüz söylenmedi. */
+    var steppedAside: Boolean
+        get() = sp.getBoolean("stepped_aside", false)
+        set(v) { sp.edit().putBoolean("stepped_aside", v).commit() }
 
     /** Ana ekrandaki paketler, sırasıyla. Hiç kurulmadıysa null. */
     var dock: List<String>?

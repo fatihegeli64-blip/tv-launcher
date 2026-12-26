@@ -8,11 +8,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        // Uygulamanın eski adından kalma; değişirse kurulu cihazlara güncelleme olarak değil ikinci bir uygulama olarak kurulur.
         applicationId = "tv.dalga.launcher"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     buildFeatures { buildConfig = true }

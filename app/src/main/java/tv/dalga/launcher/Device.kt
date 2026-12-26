@@ -1,8 +1,10 @@
 package tv.dalga.launcher
 
 import android.app.ActivityManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -27,6 +29,18 @@ object Device {
         ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
             ?.activityInfo?.packageName == ctx.packageName
 
+    /** Eftv, Ana Ekran tuşu için aday mı? Değilse tuş TV'nin kendi arayüzünü açar. */
+    fun ownsHomeKey(ctx: Context): Boolean =
+        ctx.packageManager.getComponentEnabledSetting(homeAlias(ctx)) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+
+    fun setHomeKey(ctx: Context, on: Boolean) = ctx.packageManager.setComponentEnabledSetting(
+        homeAlias(ctx),
+        if (on) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+        PackageManager.DONT_KILL_APP,
+    )
+
+    private fun homeAlias(ctx: Context) = ComponentName(ctx.packageName, "tv.dalga.launcher.Home")
+
     fun isGuardOn(ctx: Context): Boolean =
         Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             .orEmpty().split(':').any { it.startsWith(ctx.packageName + "/") }
@@ -37,23 +51,23 @@ object Device {
             .firstOrNull { it.resolveActivity(ctx.packageManager) != null }
 }
 
-/** Ağ durumunu izler ve üst çubuktaki ikonu belirler. */
-class NetworkWatch(ctx: Context, private val onChange: (icon: Int) -> Unit) : ConnectivityManager.NetworkCallback() {
+/** Ağ durumunu izler; üst çubuktaki simgeyi ve yazıyı belirler. */
+class NetworkWatch(ctx: Context, private val onChange: (icon: Int, label: Int) -> Unit) : ConnectivityManager.NetworkCallback() {
     private val cm = ctx.getSystemService(ConnectivityManager::class.java)
 
     fun start() {
-        onChange(iconOf(cm.getNetworkCapabilities(cm.activeNetwork)))
+        report(cm.getNetworkCapabilities(cm.activeNetwork))
         cm.registerDefaultNetworkCallback(this, Work.main)
     }
 
     fun stop() = cm.unregisterNetworkCallback(this)
 
-    override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = onChange(iconOf(caps))
-    override fun onLost(network: Network) = onChange(R.drawable.ic_offline)
+    override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = report(caps)
+    override fun onLost(network: Network) = report(null)
 
-    private fun iconOf(c: NetworkCapabilities?) = when {
-        c == null -> R.drawable.ic_offline
-        c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> R.drawable.ic_ethernet
-        else -> R.drawable.ic_wifi
+    private fun report(c: NetworkCapabilities?) = when {
+        c == null -> onChange(R.drawable.ic_offline, R.string.net_none)
+        c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> onChange(R.drawable.ic_ethernet, R.string.net_cable)
+        else -> onChange(R.drawable.ic_wifi, R.string.net_wifi)
     }
 }

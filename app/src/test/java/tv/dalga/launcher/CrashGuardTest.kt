@@ -17,23 +17,23 @@ class CrashGuardTest {
     private val ctx: Context = RuntimeEnvironment.getApplication()
     private val art = File(ctx.cacheDir, "${ArtStore.DIR}/x")
 
-    @Test fun `ikinci cokmede onbellek silinir, ucuncude ana ekran tusu TV'ye birakilir`() {
+    @Test fun `ikinci cokmede onbellek silinir, ucuncude icerikler kapali acilir, ana ekran tercihi degismez`() {
         art.parentFile!!.mkdirs(); art.writeText("bozuk")
+        val home = Device.defaultHome(ctx)?.packageName
         CrashGuard.record(ctx, 100_000)
         assertTrue(art.exists())
         CrashGuard.record(ctx, 110_000)
         assertFalse(art.exists())
-        assertTrue(Device.ownsHomeKey(ctx))
-        CrashGuard.record(ctx, 120_000)
-        assertFalse(Device.ownsHomeKey(ctx))
-        assertTrue(Prefs(ctx).steppedAside)
-        Device.setHomeKey(ctx, true)
-        assertTrue(Device.ownsHomeKey(ctx))
+        assertFalse(Prefs(ctx).safeStart)
+        for (i in 0..9) CrashGuard.record(ctx, 120_000L + i * 1000)
+        assertTrue(Prefs(ctx).safeStart)
+        assertTrue(Device.canBeHome(ctx))
+        assertEquals(home, Device.defaultHome(ctx)?.packageName)
     }
 
     @Test fun `seyrek cokmeler sayilmaz`() {
         for (i in 1..6) CrashGuard.record(ctx, i * 90_000L)
-        assertTrue(Device.ownsHomeKey(ctx))
+        assertFalse(Prefs(ctx).safeStart)
         assertEquals(1, Prefs(ctx).crashes.size)
     }
 

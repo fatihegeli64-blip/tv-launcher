@@ -36,8 +36,9 @@
     <string name="set_hidden">Hidden apps</string>
     <string name="set_hidden_none">No hidden apps</string>
     <string name="set_hidden_sub">Select one to bring it back</string>
-    <string name="set_default">Make default home screen</string>
-    <string name="set_default_on">Eftv is the default home screen</string>
+    <string name="set_default">Default home app</string>
+    <string name="set_default_sub">What should the Home key open? Android will ask</string>
+    <string name="set_default_none">Not set</string>
     <string name="set_stock">Open the TV\'s own home screen</string>
     <string name="set_about">Version %s</string>
     <string name="on">On</string>
@@ -51,7 +52,7 @@
     <string name="msg_cleaned">Freed %d MB of memory</string>
     <string name="msg_clean_none">Memory is already clear</string>
     <string name="msg_cannot_open">Couldn\'t open %s</string>
-    <string name="msg_no_home_setting">This TV has no menu for choosing a home screen. Use the ADB command in the README.</string>
+    <string name="msg_no_home_setting">This TV has no home app setting. If it asks when you press Home, choose there</string>
     <string name="msg_home_ignored">The TV ignored this choice; Home still opens its own interface</string>
     <string name="msg_no_settings">This settings screen isn\'t available on the TV</string>
     <string name="msg_no_stock">Couldn\'t find the TV\'s own home screen</string>
@@ -74,12 +75,7 @@
     <string name="key_space">Space</string>
     <string name="key_delete">Delete</string>
     <string name="key_clear">Clear</string>
-    <string name="set_home_key">Home button</string>
-    <string name="set_home_key_sub">Choose TV to open the TV\'s own home again</string>
-    <string name="home_key_tv">TV</string>
-    <string name="msg_home_key_tv">The Home button now opens the TV\'s own home</string>
-    <string name="msg_home_key_eftv">The Home button is ready for Eftv</string>
-    <string name="msg_stepped_aside">Eftv kept closing, so the Home button was handed back to the TV</string>
+    <string name="msg_safe_start">Eftv crashed repeatedly; content rows are off this time</string>
     <string name="net_wifi">Wi-Fi</string>
     <string name="net_cable">Cable</string>
     <string name="net_none">Not connected</string>

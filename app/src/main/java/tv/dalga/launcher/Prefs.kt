@@ -36,10 +36,20 @@ class Prefs(ctx: Context) {
         get() = sp.getString("crashes", null).orEmpty().split(',').mapNotNull(String::toLongOrNull)
         set(v) { sp.edit().putString("crashes", v.joinToString(",")).commit() }
 
-    /** Üst üste çökme yüzünden Ana Ekran tuşu TV'ye bırakıldı ve kullanıcıya henüz söylenmedi. */
-    var steppedAside: Boolean
-        get() = sp.getBoolean("stepped_aside", false)
-        set(v) { sp.edit().putBoolean("stepped_aside", v).commit() }
+    /** Eftv üst üste çöktü; sonraki açılışta içerik satırları kapalı kalsın. */
+    var safeStart: Boolean
+        get() = sp.getBoolean("safe_start", false)
+        set(v) { sp.edit().putBoolean("safe_start", v).commit() }
+
+    /** Ayarları en son düzenleyen sürüm. */
+    val version: Int
+        get() = sp.getInt("version", 0)
+
+    /** Kaldırılan özelliklerin ayarlarını temizler; diğer tercihler aynen kalır. */
+    fun upgrade() = sp.edit().apply {
+        for (k in listOf("inputs", "route_live", "route_port", "trail", "channel", "guarded_boot", "stepped_aside")) remove(k)
+        putInt("version", BuildConfig.VERSION_CODE)
+    }.apply()
 
     /** Ana ekrandaki paketler, sırasıyla. Hiç kurulmadıysa null. */
     var dock: List<String>?

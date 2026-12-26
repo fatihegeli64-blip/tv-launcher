@@ -16,12 +16,14 @@ class EftvApp : Application() {
             }
             system?.uncaughtException(thread, error)
         }
+        Device.upgrade(this)
     }
 }
 
 /**
  * Ana ekran çökerse sistem onu hemen yeniden açar; hata kalıcıysa TV bir döngüde kilitlenir. Bir dakika içinde ikinci
- * çökmede bozulmuş olabilecek önbellek silinir, üçüncüde Ana Ekran tuşu TV'nin kendi arayüzüne bırakılır.
+ * çökmede bozulmuş olabilecek önbellek silinir, üçüncüde sonraki açılış uygulamalardan gelen içerikler olmadan yapılır.
+ * Kullanıcının varsayılan ana ekran tercihine hiçbir durumda dokunulmaz.
  */
 object CrashGuard {
     private const val WINDOW_MS = 60_000L
@@ -35,9 +37,6 @@ object CrashGuard {
             File(ctx.cacheDir, "posters").deleteRecursively()
             File(ctx.filesDir, "apps.bin").delete()
         }
-        if (recent.size >= 3 && Device.ownsHomeKey(ctx)) {
-            Device.setHomeKey(ctx, false)
-            prefs.steppedAside = true
-        }
+        if (recent.size >= 3) prefs.safeStart = true
     }
 }

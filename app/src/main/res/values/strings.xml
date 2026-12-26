@@ -36,8 +36,9 @@
     <string name="set_hidden">Gizli uygulamalar</string>
     <string name="set_hidden_none">Gizli uygulama yok</string>
     <string name="set_hidden_sub">Geri getirmek için seç</string>
-    <string name="set_default">Varsayılan ana ekran yap</string>
-    <string name="set_default_on">Eftv varsayılan ana ekran</string>
+    <string name="set_default">Varsayılan ana ekran</string>
+    <string name="set_default_sub">Ana Ekran tuşu neyi açsın? Android\'in seçim ekranı gelir</string>
+    <string name="set_default_none">Seçilmedi</string>
     <string name="set_stock">TV\'nin kendi arayüzünü aç</string>
     <string name="set_about">Sürüm %s</string>
     <string name="on">Açık</string>
@@ -51,7 +52,7 @@
     <string name="msg_cleaned">%d MB bellek boşaltıldı</string>
     <string name="msg_clean_none">Bellek zaten temiz</string>
     <string name="msg_cannot_open">%s açılamadı</string>
-    <string name="msg_no_home_setting">Bu TV ana ekran seçimini menüden sunmuyor. README\'deki ADB komutunu kullan.</string>
+    <string name="msg_no_home_setting">Bu TV\'nin ana ekran seçimi menüsü yok. Ana Ekran tuşuna basınca sorulursa oradan seç</string>
     <string name="msg_home_ignored">TV bu seçimi uygulamadı, Ana Ekran tuşu kendi arayüzünü açmaya devam ediyor</string>
     <string name="msg_no_settings">Bu ayar ekranı TV\'de bulunamadı</string>
     <string name="msg_no_stock">TV\'nin kendi arayüzü bulunamadı</string>
@@ -74,12 +75,7 @@
     <string name="key_space">Boşluk</string>
     <string name="key_delete">Sil</string>
     <string name="key_clear">Temizle</string>
-    <string name="set_home_key">Ana Ekran tuşu</string>
-    <string name="set_home_key_sub">TV seçilirse tuş yine TV\'nin arayüzünü açar</string>
-    <string name="home_key_tv">TV</string>
-    <string name="msg_home_key_tv">Ana Ekran tuşu artık TV\'nin kendi arayüzünü açar</string>
-    <string name="msg_home_key_eftv">Ana Ekran tuşu artık Eftv için hazır</string>
-    <string name="msg_stepped_aside">Eftv üst üste kapandı, Ana Ekran tuşu TV\'ye bırakıldı</string>
+    <string name="msg_safe_start">Eftv üst üste kapandı; içerik satırları bu açılışta kapalı</string>
     <string name="net_wifi">Wi-Fi</string>
     <string name="net_cable">Kablo</string>
     <string name="net_none">Bağlı değil</string>

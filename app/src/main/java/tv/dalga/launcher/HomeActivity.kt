@@ -15,6 +15,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -31,6 +32,9 @@ class HomeActivity : Activity(), HomeView.Host {
     private lateinit var view: HomeView
     private lateinit var network: NetworkWatch
     private lateinit var forYou: ForYou
+
+    /** Üst üste çökmeden sonraki açılış: uygulamalardan gelen içerikler yüklenmez. */
+    private var safe = false
     @Volatile private var content = Content.EMPTY
     private lateinit var launcherApps: LauncherApps
 
@@ -72,9 +76,10 @@ class HomeActivity : Activity(), HomeView.Host {
         updateTop()
         apps = repo.loadSnapshot()
         if (apps.isNotEmpty()) publish()
-        if (prefs.steppedAside) {
-            prefs.steppedAside = false
-            view.flash(getString(R.string.msg_stepped_aside))
+        if (prefs.safeStart) {
+            prefs.safeStart = false
+            safe = true
+            view.flash(getString(R.string.msg_safe_start))
         }
 
         forYou = ForYou(applicationContext, renderer) { loadForYou() }
@@ -100,7 +105,7 @@ class HomeActivity : Activity(), HomeView.Host {
         })
         updateClock()
         network.start()
-        if (prefs.forYou) forYou.start()
+        if (prefs.forYou && !safe) forYou.start()
         loadForYou()
     }
 
@@ -114,7 +119,7 @@ class HomeActivity : Activity(), HomeView.Host {
     override fun onResume() {
         super.onResume()
         // İzin ekran açıkken, kurulum betiğiyle verilmiş olabilir.
-        if (prefs.forYou && forYou.start()) loadForYou()
+        if (prefs.forYou && !safe && forYou.start()) loadForYou()
         view.speak = getSystemService(AccessibilityManager::class.java)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).isNotEmpty()
         view.resumeScene()
@@ -192,7 +197,7 @@ class HomeActivity : Activity(), HomeView.Host {
 
     private fun loadForYou() {
         // Uygulama listesi gelmeden içeriklerin sahibi bilinmez; liste gelince yeniden çağrılır.
-        if (!prefs.forYou || apps.isEmpty()) {
+        if (!prefs.forYou || safe || apps.isEmpty()) {
             setContent(Content.EMPTY)
             return
         }
@@ -373,7 +378,6 @@ class HomeActivity : Activity(), HomeView.Host {
             val mem = Device.memory(this)
             val on = getString(R.string.on)
             val off = getString(R.string.off)
-            val isHome = Device.isDefaultHome(this)
             buildList {
                 add(PanelRow(R.drawable.ic_theme, getString(R.string.set_theme), value = getString(prefs.palette.nameRes)) { openThemes() })
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv), getString(R.string.set_tv_sub)) { settings(Settings.ACTION_SETTINGS) })
@@ -398,19 +402,9 @@ class HomeActivity : Activity(), HomeView.Host {
                     view.panel.refresh()
                 })
                 add(PanelRow(R.drawable.ic_hide, getString(R.string.set_hidden), value = prefs.hidden.size.toString()) { openHidden() })
-                val owns = Device.ownsHomeKey(this@HomeActivity)
-                add(PanelRow(R.drawable.ic_home, getString(R.string.set_home_key), getString(R.string.set_home_key_sub), getString(if (owns) R.string.app_name else R.string.home_key_tv)) {
-                    Device.setHomeKey(this@HomeActivity, !owns)
-                    view.flash(getString(if (owns) R.string.msg_home_key_tv else R.string.msg_home_key_eftv))
-                    view.panel.refresh()
-                })
-                // Görev TV'deyken varsayılan yapmanın bir etkisi olmaz.
-                if (owns) {
-                    add(
-                        if (isHome) PanelRow(R.drawable.ic_pin, getString(R.string.set_default_on), enabled = false) {}
-                        else PanelRow(R.drawable.ic_pin, getString(R.string.set_default)) { requestHome() },
-                    )
-                }
+                val home = Device.defaultHome(this@HomeActivity)
+                val name = if (home?.packageName == packageName) getString(R.string.app_name) else home?.loadLabel(packageManager)?.toString()
+                add(PanelRow(R.drawable.ic_home, getString(R.string.set_default), getString(R.string.set_default_sub), name ?: getString(R.string.set_default_none)) { chooseHome() })
                 add(PanelRow(R.drawable.ic_back, getString(R.string.set_stock)) { openStockHome() })
                 add(PanelRow(R.drawable.ic_info, getString(R.string.set_about, BuildConfig.VERSION_NAME), enabled = false) {})
             }
@@ -418,7 +412,7 @@ class HomeActivity : Activity(), HomeView.Host {
         view.invalidate()
     }
 
-    private fun forYouOn() = prefs.forYou && ForYou.allowed(this)
+    private fun forYouOn() = prefs.forYou && !safe && ForYou.allowed(this)
 
     private fun toggleForYou() {
         if (forYouOn()) {
@@ -427,6 +421,7 @@ class HomeActivity : Activity(), HomeView.Host {
             loadForYou()
         } else {
             prefs.forYou = true
+            safe = false
             if (ForYou.allowed(this)) startForYou() else requestPermissions(arrayOf(ForYou.PERMISSION), 2)
         }
         view.panel.refresh()
@@ -486,23 +481,34 @@ class HomeActivity : Activity(), HomeView.Host {
         if (!start(Intent(Settings.ACTION_WIFI_SETTINGS))) settings(Settings.ACTION_WIRELESS_SETTINGS)
     }
 
-    private fun requestHome() {
+    /** Seçimi her zaman Android'in kendi ekranı yapar ve kullanıcı onaylar. */
+    private fun chooseHome() {
         if (Build.VERSION.SDK_INT >= 29) {
             val roles = getSystemService(RoleManager::class.java)
             if (roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
                 try {
                     startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), REQUEST_HOME)
+                    askedAt = SystemClock.elapsedRealtime()
                     return
                 } catch (e: Exception) {
                     // TV yazılımında rol ekranı çıkarılmış olabilir; ayar ekranını dene.
                 }
             }
         }
-        if (!start(Intent(Settings.ACTION_HOME_SETTINGS))) view.flash(getString(R.string.msg_no_home_setting))
+        openHomeSettings()
+    }
+
+    private var askedAt = 0L
+
+    private fun openHomeSettings() {
+        val found = start(Intent(Settings.ACTION_HOME_SETTINGS)) || start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        if (!found) view.flash(getString(R.string.msg_no_home_setting))
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        // Daha önce "bir daha sorma" denmişse Android soruyu göstermeden kapatır; o zaman ayar ekranı açılır.
+        if (result != RESULT_OK && SystemClock.elapsedRealtime() - askedAt < 800) openHomeSettings()
         // Üretici launcher'ı yüksek öncelikle kayıtlıysa sistem seçimi kabul eder ama uygulamaz.
         if (result == RESULT_OK && !Device.isDefaultHome(this)) view.flash(getString(R.string.msg_home_ignored))
         view.panel.refresh()

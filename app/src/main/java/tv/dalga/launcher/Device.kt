@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -24,19 +25,31 @@ object Device {
         for (a in apps) if (a.pkg != except) am.killBackgroundProcesses(a.pkg)
     }
 
-    fun isDefaultHome(ctx: Context): Boolean =
-        ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-            ?.activityInfo?.packageName == ctx.packageName
+    /** Ana Ekran tuşunun açtığı uygulama. Seçim yapılmamışsa null: Android tuşa basılınca sorar. */
+    fun defaultHome(ctx: Context): ActivityInfo? {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val now = ctx.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo ?: return null
+        // Seçim yokken sistem, adayların arasında olmayan kendi seçim penceresini döndürür.
+        return now.takeIf { a -> ctx.packageManager.queryIntentActivities(home, 0).any { it.activityInfo.packageName == a.packageName } }
+    }
 
-    /** Eftv, Ana Ekran tuşu için aday mı? Değilse tuş TV'nin kendi arayüzünü açar. */
-    fun ownsHomeKey(ctx: Context): Boolean =
+    fun isDefaultHome(ctx: Context): Boolean = defaultHome(ctx)?.packageName == ctx.packageName
+
+    /** Eftv, Android'in ana ekran adayları arasında mı? */
+    fun canBeHome(ctx: Context): Boolean =
         ctx.packageManager.getComponentEnabledSetting(homeAlias(ctx)) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 
-    fun setHomeKey(ctx: Context, on: Boolean) = ctx.packageManager.setComponentEnabledSetting(
-        homeAlias(ctx),
-        if (on) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-        PackageManager.DONT_KILL_APP,
-    )
+    /** Yeni sürümün ilk açılışı. */
+    fun upgrade(ctx: Context) {
+        val prefs = Prefs(ctx)
+        if (prefs.version >= BuildConfig.VERSION_CODE) return
+        // 1.4 ve öncesi, Ana Ekran tuşu TV'ye bırakıldığında ya da üst üste çökmede kendini aday listesinden çıkarıyordu.
+        // Eftv yeniden seçilebilsin; hangi ana ekranın varsayılan olduğunu yine kullanıcı belirler.
+        if (!canBeHome(ctx)) {
+            ctx.packageManager.setComponentEnabledSetting(homeAlias(ctx), PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
+        }
+        prefs.upgrade()
+    }
 
     private fun homeAlias(ctx: Context) = ComponentName(ctx.packageName, "tv.dalga.launcher.Home")
 

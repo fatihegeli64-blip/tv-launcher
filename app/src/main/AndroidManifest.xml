@@ -69,7 +69,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Ana ekran görevi ayrı bir ad: kapatılınca tuş TV'nin arayüzüne döner, Eftv uygulama olarak açılmaya devam eder. -->
+        <!-- Android'in ana ekran adayı. Varsayılan olup olmayacağını yalnızca kullanıcı seçer. -->
         <activity-alias
             android:name=".Home"
             android:exported="true"

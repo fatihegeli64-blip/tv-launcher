@@ -113,7 +113,7 @@ class HomeActivity : Activity(), HomeView.Host {
 
     override fun onResume() {
         super.onResume()
-        // İzin ekran açıkken verilmiş olabilir: kurulum betiği verirken koruma Eftv'yi çoktan öne getirmiş olur.
+        // İzin ekran açıkken, kurulum betiğiyle verilmiş olabilir.
         if (prefs.forYou && forYou.start()) loadForYou()
         view.speak = getSystemService(AccessibilityManager::class.java)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).isNotEmpty()
@@ -404,15 +404,12 @@ class HomeActivity : Activity(), HomeView.Host {
                     view.flash(getString(if (owns) R.string.msg_home_key_tv else R.string.msg_home_key_eftv))
                     view.panel.refresh()
                 })
-                // Görev TV'deyken varsayılan yapmanın ve korumanın bir etkisi olmaz.
+                // Görev TV'deyken varsayılan yapmanın bir etkisi olmaz.
                 if (owns) {
                     add(
                         if (isHome) PanelRow(R.drawable.ic_pin, getString(R.string.set_default_on), enabled = false) {}
                         else PanelRow(R.drawable.ic_pin, getString(R.string.set_default)) { requestHome() },
                     )
-                    add(PanelRow(R.drawable.ic_shield, getString(R.string.set_guard), getString(R.string.set_guard_sub), if (Device.isGuardOn(this@HomeActivity)) on else off) {
-                        settings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    })
                 }
                 add(PanelRow(R.drawable.ic_back, getString(R.string.set_stock)) { openStockHome() })
                 add(PanelRow(R.drawable.ic_info, getString(R.string.set_about, BuildConfig.VERSION_NAME), enabled = false) {})
@@ -513,7 +510,6 @@ class HomeActivity : Activity(), HomeView.Host {
 
     private fun openStockHome() {
         val home = AppRepository.otherHomes(this).firstOrNull()
-        HomeGuardService.allowStockHome()
         val opened = home != null &&
             start(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClassName(home.packageName, home.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         if (!opened) view.flash(getString(R.string.msg_no_stock))

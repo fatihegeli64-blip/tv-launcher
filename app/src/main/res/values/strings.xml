@@ -38,8 +38,6 @@
     <string name="set_hidden_sub">Geri getirmek için seç</string>
     <string name="set_default">Varsayılan ana ekran yap</string>
     <string name="set_default_on">Eftv varsayılan ana ekran</string>
-    <string name="set_guard">Ana ekran koruması</string>
-    <string name="set_guard_sub">TV\'nin arayüzü yerine Eftv açılır</string>
     <string name="set_stock">TV\'nin kendi arayüzünü aç</string>
     <string name="set_about">Sürüm %s</string>
     <string name="on">Açık</string>
@@ -54,13 +52,11 @@
     <string name="msg_clean_none">Bellek zaten temiz</string>
     <string name="msg_cannot_open">%s açılamadı</string>
     <string name="msg_no_home_setting">Bu TV ana ekran seçimini menüden sunmuyor. README\'deki ADB komutunu kullan.</string>
-    <string name="msg_home_ignored">TV kendi arayüzünde ısrar ediyor. Ana ekran korumasını aç.</string>
+    <string name="msg_home_ignored">TV bu seçimi uygulamadı, Ana Ekran tuşu kendi arayüzünü açmaya devam ediyor</string>
     <string name="msg_no_settings">Bu ayar ekranı TV\'de bulunamadı</string>
     <string name="msg_no_stock">TV\'nin kendi arayüzü bulunamadı</string>
     <string name="msg_dock_empty">Eklenecek başka uygulama yok</string>
 
-    <string name="guard_label">Eftv ana ekran koruması</string>
-    <string name="guard_description">Ana ekran tuşuna basıldığında TV\'nin kendi arayüzü yerine Eftv\'yi açar. Yalnızca TV\'nin ana ekranının açılıp açılmadığına bakar; ekran içeriğini okumaz.</string>
     <string name="for_you">Senin için</string>
     <string name="minutes_left">%d dk kaldı</string>
     <string name="set_foryou">Senin için satırı</string>

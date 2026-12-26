@@ -38,8 +38,6 @@
     <string name="set_hidden_sub">Select one to bring it back</string>
     <string name="set_default">Make default home screen</string>
     <string name="set_default_on">Eftv is the default home screen</string>
-    <string name="set_guard">Home screen guard</string>
-    <string name="set_guard_sub">Opens Eftv instead of the TV\'s home</string>
     <string name="set_stock">Open the TV\'s own home screen</string>
     <string name="set_about">Version %s</string>
     <string name="on">On</string>
@@ -54,13 +52,11 @@
     <string name="msg_clean_none">Memory is already clear</string>
     <string name="msg_cannot_open">Couldn\'t open %s</string>
     <string name="msg_no_home_setting">This TV has no menu for choosing a home screen. Use the ADB command in the README.</string>
-    <string name="msg_home_ignored">The TV keeps using its own home. Turn on Home screen guard.</string>
+    <string name="msg_home_ignored">The TV ignored this choice; Home still opens its own interface</string>
     <string name="msg_no_settings">This settings screen isn\'t available on the TV</string>
     <string name="msg_no_stock">Couldn\'t find the TV\'s own home screen</string>
     <string name="msg_dock_empty">No more apps to add</string>
 
-    <string name="guard_label">Eftv home screen guard</string>
-    <string name="guard_description">Opens Eftv instead of the TV\'s own home screen when you press Home. It only checks whether the TV\'s home screen has opened; it doesn\'t read what is on screen.</string>
     <string name="for_you">For you</string>
     <string name="minutes_left">%d min left</string>
     <string name="set_foryou">For you row</string>

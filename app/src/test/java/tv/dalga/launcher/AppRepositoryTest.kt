@@ -43,12 +43,6 @@ class AppRepositoryTest {
         assertSame(apps[0], repo.scan(apps)[0])
     }
 
-    @Test fun `ana ekran korumasi takma adin arkasindaki sinifi da tanir`() {
-        val alias = android.content.pm.ActivityInfo().apply { name = "tv.stock.HomeScreen"; targetActivity = "tv.stock.MainActivity" }
-        val plain = android.content.pm.ActivityInfo().apply { name = "tv.other.Home" }
-        assertEquals(setOf("tv.stock.HomeScreen", "tv.stock.MainActivity", "tv.other.Home"), AppRepository.homeClasses(listOf(alias, plain)))
-    }
-
     @Test fun `icerik baglantisi yalnizca kendi uygulamasina gidebilir`() {
         val ok = ForYou.safeIntent("intent://v/1#Intent;scheme=vid;package=a.b;launchFlags=0x3;end", "a.b")!!
         assertEquals("a.b", ok.`package`)

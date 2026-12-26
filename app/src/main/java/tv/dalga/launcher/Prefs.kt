@@ -26,11 +26,6 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("ambient", true)
         set(v) = sp.edit().putBoolean("ambient", v).apply()
 
-    /** Korumanın öne geçtiği son TV açılışı ve o andaki sürüm. */
-    var guardedBoot: Int
-        get() = sp.getInt("guarded_boot", -1)
-        set(v) = sp.edit().putInt("guarded_boot", v).apply()
-
     /** İçerik listesini doldurması bir kez istenmiş uygulamalar. */
     var asked: Set<String>
         get() = sp.getStringSet("asked", null).orEmpty()

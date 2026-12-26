@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.provider.Settings
 
 class MemoryInfo(val freeMb: Int, val totalMb: Int)
 
@@ -40,10 +39,6 @@ object Device {
     )
 
     private fun homeAlias(ctx: Context) = ComponentName(ctx.packageName, "tv.dalga.launcher.Home")
-
-    fun isGuardOn(ctx: Context): Boolean =
-        Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            .orEmpty().split(':').any { it.startsWith(ctx.packageName + "/") }
 
     fun searchIntent(ctx: Context): Intent? =
         listOf("android.search.action.GLOBAL_SEARCH", Intent.ACTION_ASSIST)

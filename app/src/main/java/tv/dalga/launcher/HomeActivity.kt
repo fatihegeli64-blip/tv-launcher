@@ -530,6 +530,7 @@ class HomeActivity : Activity(), HomeView.Host {
             val off = getString(R.string.off)
             val isHome = Device.isDefaultHome(this)
             buildList {
+                add(PanelRow(R.drawable.ic_hdmi, getString(R.string.set_inputs), getString(R.string.set_inputs_sub)) { openInputs() })
                 add(PanelRow(R.drawable.ic_theme, getString(R.string.set_theme), value = getString(prefs.palette.nameRes)) { openThemes() })
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv), getString(R.string.set_tv_sub)) { settings(Settings.ACTION_SETTINGS) })
                 add(PanelRow(R.drawable.ic_wifi, getString(R.string.set_network)) { openNetwork() })
@@ -552,7 +553,6 @@ class HomeActivity : Activity(), HomeView.Host {
                     view.ambientEnabled = prefs.ambient
                     view.panel.refresh()
                 })
-                add(PanelRow(R.drawable.ic_hdmi, getString(R.string.set_inputs), getString(R.string.set_inputs_sub)) { openInputs() })
                 add(PanelRow(R.drawable.ic_hide, getString(R.string.set_hidden), value = prefs.hidden.size.toString()) { openHidden() })
                 val owns = Device.ownsHomeKey(this@HomeActivity)
                 add(PanelRow(R.drawable.ic_home, getString(R.string.set_home_key), getString(R.string.set_home_key_sub), getString(if (owns) R.string.app_name else R.string.home_key_tv)) {

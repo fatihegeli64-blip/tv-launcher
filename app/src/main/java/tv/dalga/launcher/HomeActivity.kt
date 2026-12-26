@@ -388,7 +388,11 @@ class HomeActivity : Activity(), HomeView.Host {
                 val home = Device.defaultHome(this@HomeActivity)
                 val name = if (home?.packageName == packageName) getString(R.string.app_name) else home?.loadLabel(packageManager)?.toString()
                 add(PanelRow(R.drawable.ic_home, getString(R.string.set_default),
-                    if (name == null) getString(R.string.set_default_none) else getString(R.string.set_default_now, name)) { chooseHome() })
+                    when {
+                        name == null -> getString(R.string.set_default_none)
+                        home?.packageName != packageName && Device.isHomeChosen(this@HomeActivity) -> getString(R.string.set_default_ignored, name)
+                        else -> getString(R.string.set_default_now, name)
+                    }) { chooseHome() })
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv), getString(R.string.set_tv_sub)) { settings(Settings.ACTION_SETTINGS) })
                 add(PanelRow(R.drawable.ic_wifi, getString(R.string.set_network)) { openNetwork() })
                 add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean), getString(R.string.set_clean_sub, mem.freeMb, mem.totalMb)) { clean() })
@@ -489,7 +493,7 @@ class HomeActivity : Activity(), HomeView.Host {
 
     /** Seçimi her zaman Android'in kendi ekranı yapar ve kullanıcı onaylar. */
     private fun chooseHome() {
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (Build.VERSION.SDK_INT >= 29 && !(declined && Device.homeSettings(this) != null)) {
             val roles = getSystemService(RoleManager::class.java)
             if (roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
                 try {
@@ -506,6 +510,9 @@ class HomeActivity : Activity(), HomeView.Host {
 
     private var askedAt = 0L
 
+    /** "Bir daha sorma" denmişse soru hiç görünmez; vazgeçildikten sonraki basışta doğrudan ayar sayfası açılır. */
+    private var declined = false
+
     private fun openHomeSettings() {
         val screen = Device.homeSettings(this)
         if (screen == null || !start(screen)) view.flash(getString(R.string.msg_no_home_setting))
@@ -513,8 +520,9 @@ class HomeActivity : Activity(), HomeView.Host {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        // Daha önce "bir daha sorma" denmişse Android soruyu göstermeden kapatır; o zaman ayar ekranı açılır.
-        if (result != RESULT_OK && SystemClock.elapsedRealtime() - askedAt < 800) openHomeSettings()
+        declined = result != RESULT_OK
+        // Bu kadar çabuk dönmüşse soru gösterilmemiştir.
+        if (declined && SystemClock.elapsedRealtime() - askedAt < 800) openHomeSettings()
         // Üretici launcher'ı yüksek öncelikle kayıtlıysa sistem seçimi kabul eder ama uygulamaz.
         if (result == RESULT_OK && !Device.isDefaultHome(this)) view.flash(getString(R.string.msg_home_ignored))
         view.panel.refresh()

@@ -38,6 +38,7 @@
     <string name="set_hidden_sub">Select one to bring it back</string>
     <string name="set_default">Default home app</string>
     <string name="set_default_now">Now: %s</string>
+    <string name="set_default_ignored">Chosen, but the TV ignores it: %s</string>
     <string name="set_default_none">Not chosen yet</string>
     <string name="set_stock">Open the TV\'s own home screen</string>
     <string name="set_about">Version %s</string>

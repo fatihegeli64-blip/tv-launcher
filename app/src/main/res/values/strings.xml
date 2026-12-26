@@ -38,6 +38,7 @@
     <string name="set_hidden_sub">Geri getirmek için seç</string>
     <string name="set_default">Varsayılan ana ekran</string>
     <string name="set_default_now">Şu an: %s</string>
+    <string name="set_default_ignored">Seçildi ama TV uygulamıyor: %s</string>
     <string name="set_default_none">Henüz seçilmedi</string>
     <string name="set_stock">TV\'nin kendi arayüzünü aç</string>
     <string name="set_about">Sürüm %s</string>

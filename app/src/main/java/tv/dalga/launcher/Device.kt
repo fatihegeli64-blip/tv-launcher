@@ -1,6 +1,7 @@
 package tv.dalga.launcher
 
 import android.app.ActivityManager
+import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.provider.Settings
 
 class MemoryInfo(val freeMb: Int, val totalMb: Int)
@@ -33,6 +35,13 @@ object Device {
         // Seçim yokken sistem, adayların arasında olmayan kendi seçim penceresini döndürür.
         return now.takeIf { a -> ctx.packageManager.queryIntentActivities(home, 0).any { it.activityInfo.packageName == a.packageName } }
     }
+
+    /**
+     * Kullanıcı Eftv'yi seçti mi? Üreticinin arayüzü yüksek öncelikle kayıtlıysa Android seçimi kabul eder ama Ana Ekran
+     * tuşu yine o arayüzü açar; bu durumda [isDefaultHome] false kalır.
+     */
+    fun isHomeChosen(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT >= 29 && ctx.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
 
     fun isDefaultHome(ctx: Context): Boolean = defaultHome(ctx)?.packageName == ctx.packageName
 

@@ -93,6 +93,18 @@ class HomeLauncherTest {
         assertEquals("tv.stock", Device.defaultHome(ctx)?.packageName)
     }
 
+    @Test fun `TV secimi uygulamiyorsa satir bunu soyler`() {
+        install(stock, homeFilter)
+        choose(stock)
+        shadowOf(ctx.getSystemService(android.app.role.RoleManager::class.java)).addHeldRole(android.app.role.RoleManager.ROLE_HOME)
+        assertTrue(Device.isHomeChosen(ctx))
+        assertFalse(Device.isDefaultHome(ctx))
+        val view = view(start())
+        press(view, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_CENTER)
+        val row = view.panel.page!!.rows.first { it.title == ctx.getString(R.string.set_default) }
+        assertEquals(ctx.getString(R.string.set_default_ignored, pm.getActivityInfo(stock, 0).loadLabel(pm)), row.sub)
+    }
+
     @Test fun `hicbir sey gostermeyen bos ayar ekrani secim sayfasi sayilmaz`() {
         fun screen(cls: String, action: String) =
             install(ComponentName("tv.settings", cls), IntentFilter(action).apply { addCategory(Intent.CATEGORY_DEFAULT) })

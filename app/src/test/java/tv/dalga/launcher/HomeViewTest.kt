@@ -116,6 +116,40 @@ class HomeViewTest {
         s.view.setWatch(emptyList()); assertEquals(Section.DOCK, s.view.section)
     }
 
+    @Test fun `TV, HDMI, kaynak ve uretici tuslari hicbir durumda yakalanmaz`() {
+        val ours = setOf(
+            KEYCODE_DPAD_LEFT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_UP, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER, KEYCODE_BACK, KEYCODE_MENU,
+            android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_BUTTON_A,
+            android.view.KeyEvent.KEYCODE_ESCAPE, android.view.KeyEvent.KEYCODE_BUTTON_B, android.view.KeyEvent.KEYCODE_SEARCH,
+        )
+        // Üreticiler Android'de tanımlı olmayan kodlar da kullanır.
+        val others = (0..android.view.KeyEvent.getMaxKeyCode() + 200).filter { it !in ours }
+        for (code in listOf(android.view.KeyEvent.KEYCODE_TV, android.view.KeyEvent.KEYCODE_TV_INPUT, android.view.KeyEvent.KEYCODE_TV_INPUT_HDMI_1,
+            android.view.KeyEvent.KEYCODE_TV_SATELLITE, android.view.KeyEvent.KEYCODE_HOME, android.view.KeyEvent.KEYCODE_CHANNEL_UP)) assertTrue(code in others)
+        fun passes(s: Stage, state: String, codes: List<Int> = others) {
+            for (code in codes) {
+                assertFalse("$state: $code", s.view.onKeyDown(code, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code)))
+                assertFalse("$state: $code", s.view.onKeyUp(code, android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code)))
+            }
+        }
+        val s = Stage()
+        passes(s, "ana ekran")
+        s.view.panel.push(PanelPage("Ayarlar", null) { listOf(PanelRow(R.drawable.ic_info, "a") {}) })
+        passes(s, "panel")
+        s.key(KEYCODE_BACK)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(181, java.util.concurrent.TimeUnit.SECONDS)
+        assertTrue(s.view.isAmbient)
+        passes(s, "bekleme"); assertTrue(s.view.isAmbient)
+        s.key(KEYCODE_BACK); s.settle()
+        s.view.openSearch(s.entries.take(3)) {}
+        // Aramada harf ve rakamlar yazı girer; TV tuşlarının harf karşılığı yoktur.
+        passes(s, "arama", others.filter { it != android.view.KeyEvent.KEYCODE_DEL && android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, it).unicodeChar == 0 })
+        s.key(KEYCODE_BACK); s.settle()
+        s.key(KEYCODE_DPAD_CENTER)
+        passes(s, "acilis")
+        assertEquals(listOf("open:YouTube"), s.host.log)
+    }
+
     @Test fun `uygulama acilirken tuslar yutulur, donuste odak ayni yerde kalir`() {
         val s = Stage()
         s.key(KEYCODE_DPAD_RIGHT, 3)

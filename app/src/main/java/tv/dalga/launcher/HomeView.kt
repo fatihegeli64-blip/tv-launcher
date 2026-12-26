@@ -524,13 +524,25 @@ open class HomeView(
     private var longHandled = false
     private var okDown = false
 
+    /**
+     * Eftv'nin kullandığı tuşlar. Kalanların hepsi (TV, HDMI, kaynak, kanal, ses, renkli ve üreticiye özel tuşlar)
+     * bekleme ekranındayken ya da uygulama açılırken bile TV'nindir.
+     */
+    private fun handles(code: Int, e: KeyEvent) = when (code) {
+        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A,
+        KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SEARCH -> true
+        else -> search.isOpen && !panel.isOpen && (code == KeyEvent.KEYCODE_DEL || e.unicodeChar > 0)
+    }
+
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (!handles(code, e)) return super.onKeyDown(code, e)
         // Bekleme ekranını açan tuş başka bir şey yapmaz.
         if (wake()) return true
         // Uygulama açılırken gelen tuşlar ona aittir; Geri vazgeçirir.
         if (splash.target == 1f) {
             if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) launchFailed()
-            return code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN && code != KeyEvent.KEYCODE_VOLUME_MUTE
+            return true
         }
         // Klavye ya da telefon kumandası bağlıysa doğrudan yazılabilir.
         if (search.isOpen && !panel.isOpen) {

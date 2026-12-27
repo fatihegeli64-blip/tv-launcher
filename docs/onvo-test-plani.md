@@ -1,6 +1,6 @@
 # ONVO test planı (Android 13, WhaleOS)
 
-Buradaki adımlar **TV'de elle** yapılır. Hiçbiri henüz gerçek ONVO üzerinde denenmedi; "Sonuç" sütununu sen doldur.
+Buradaki adımlar **TV'de elle** yapılır. "Sonuç" sütununu sen doldur.
 
 ## Başlamadan
 
@@ -12,12 +12,26 @@ Buradaki adımlar **TV'de elle** yapılır. Hiçbiri henüz gerçek ONVO üzerin
 
 | # | Yapılacak | Beklenen | Sonuç |
 |---|---|---|---|
-| 1.1 | `eftv-1.5.1.apk`'yı 1.4'ün üstüne kur | "Uygulama yüklendi"; imza ya da sürüm hatası çıkmaz | |
+| 1.1 | `eftv-1.7.apk`'yı eskisinin üstüne kur | "Uygulama yüklendi"; imza ya da sürüm hatası çıkmaz | |
 | 1.2 | Eftv'yi uygulama listesinden aç | Ana ekran gelir; favoriler, sıra, gizliler ve tema eskisi gibidir | |
-| 1.3 | Android **Ayarlar > Erişilebilirlik**'e bak | Eftv listede yoktur; başka servis açıksa hâlâ açıktır | |
+| 1.3 | Android **Ayarlar > Erişilebilirlik**'e bak | Eftv listede olabilir ama kapalıdır; başka servis açıksa hâlâ açıktır | |
 | 1.4 | Eftv ana ekranına ve Ayarlar'a bak | Canlı TV ve HDMI satırı, "Ana ekran koruması" ve "Ana Ekran tuşu" yoktur | |
 
-## 2. Varsayılan ana ekran seçimi
+## 2. HOME tuşu ve TV açılışı
+
+Bu ONVO'da (WhaleOS, TV arayüzü 10.4.13) TV, uygulamaların ana ekran kaydını kurulumda siliyor. Android'in varsayılan seçimi menüden de `set-home-activity` komutuyla da çalışmıyor: "Failed to set default home". HOME tuşunu erişilebilirlik servisiyle yakalamak aynı TV'de deneme uygulamasıyla çalıştı. İzin komutu [README](../README.md#varsayılan-ana-ekran)'de.
+
+| # | Yapılacak | Beklenen | Sonuç |
+|---|---|---|---|
+| H.1 | **HOME tuşu Eftv'yi açsın** ve **TV açılınca Eftv gelsin** satırlarını aç, izin komutunu çalıştır | İki satırda da "Açık" yazar | |
+| H.2 | YouTube'dayken kumandadan HOME'a kısa bas | Eftv gelir | |
+| H.3 | HOME'a 1 saniye basılı tut | TV'nin kendi ekranı gelir | |
+| H.4 | Kumandadan kapat, 1 dakika sonra aç | Eftv birkaç saniye içinde gelir | |
+| H.5 | Fişi çek, 30 saniye sonra tak ve aç | Eftv 20 saniye içinde gelir; izin durur | |
+| H.6 | HDMI, kaynak, ses ve kanal tuşlarına bas | Eskisi gibi çalışır | |
+| H.7 | HOME ayarını kapat, HOME'a bas | TV'nin kendi ekranı gelir | |
+
+## 2b. Varsayılan ana ekran seçimi (izin veren TV'ler için)
 
 | # | Yapılacak | Beklenen | Sonuç |
 |---|---|---|---|
@@ -31,7 +45,7 @@ Buradaki adımlar **TV'de elle** yapılır. Hiçbiri henüz gerçek ONVO üzerin
 
 ### Menüden olmazsa: telefonla adb
 
-Bu ONVO'da aynı yöntem daha önce başka bir ana ekran uygulamasında işe yaradı. Eftv ile henüz denenmedi.
+Bu ONVO'da artık çalışmıyor; bkz. bölüm 2.
 
 1. TV'de **USB hata ayıklama**yı aç; varsa **Ağ üzerinden hata ayıklama**yı da.
 2. Telefondaki adb uygulamasıyla TV'nin IP adresine bağlan (port 5555) ve TV'de çıkan pencereyi onayla.

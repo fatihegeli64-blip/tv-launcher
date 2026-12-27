@@ -102,4 +102,20 @@
     <string name="wall_coal">Charcoal</string>
     <string name="wall_black">Black</string>
     <string name="wall_chosen">Selected</string>
+    <string name="set_default_blocked">The TV doesn\'t allow changing it</string>
+    <string name="set_default_key">Not allowed by the TV; HOME opens Eftv</string>
+    <string name="set_key">HOME button opens Eftv</string>
+    <string name="set_key_sub">Hold it for the TV\'s own screen</string>
+    <string name="set_key_wait">No permission</string>
+    <string name="set_boot">Open Eftv when the TV starts</string>
+    <string name="set_boot_sub">From the remote or after a power cut</string>
+    <string name="msg_home_blocked">This TV doesn\'t allow another home app. Use HOME button opens Eftv instead</string>
+    <string name="key_page">Permission needed once</string>
+    <string name="key_page_sub">Eftv only looks at the HOME button</string>
+    <string name="key_open">Open accessibility settings</string>
+    <string name="key_open_sub">Choose Eftv in the list and turn it on</string>
+    <string name="key_adb">If Eftv isn\'t listed</string>
+    <string name="key_adb_sub">Run the command in the README from your phone</string>
+    <string name="key_label">Eftv HOME button</string>
+    <string name="key_description">Opens Eftv when you press HOME, and the TV\'s own screen when you hold it. It leaves other buttons alone and doesn\'t read the screen. You can turn it off in Eftv\'s settings.</string>
 </resources>

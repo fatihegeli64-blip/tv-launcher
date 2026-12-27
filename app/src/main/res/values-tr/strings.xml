@@ -102,4 +102,20 @@
     <string name="wall_coal">Kömür</string>
     <string name="wall_black">Siyah</string>
     <string name="wall_chosen">Seçili</string>
+    <string name="set_default_blocked">TV değiştirmeye izin vermiyor</string>
+    <string name="set_default_key">TV izin vermiyor, HOME tuşu Eftv\'yi açıyor</string>
+    <string name="set_key">HOME tuşu Eftv\'yi açsın</string>
+    <string name="set_key_sub">Basılı tutunca TV\'nin ekranı açılır</string>
+    <string name="set_key_wait">İzin yok</string>
+    <string name="set_boot">TV açılınca Eftv gelsin</string>
+    <string name="set_boot_sub">Kumandadan ya da fişten açınca</string>
+    <string name="msg_home_blocked">Bu TV başka bir ana ekrana izin vermiyor. HOME tuşu Eftv\'yi açsın ayarını kullan</string>
+    <string name="key_page">Bir kez izin gerekiyor</string>
+    <string name="key_page_sub">Eftv yalnızca HOME tuşuna bakar</string>
+    <string name="key_open">Erişilebilirlik ayarlarını aç</string>
+    <string name="key_open_sub">Listeden Eftv\'yi seçip aç</string>
+    <string name="key_adb">Eftv listede yoksa</string>
+    <string name="key_adb_sub">README\'deki komutu telefondan çalıştır</string>
+    <string name="key_label">Eftv HOME tuşu</string>
+    <string name="key_description">HOME tuşuna bastığında Eftv\'yi açar, basılı tuttuğunda TV\'nin kendi ekranını. Diğer tuşlara karışmaz, ekranda yazanları okumaz. Eftv\'nin ayarlarından kapatabilirsin.</string>
 </resources>

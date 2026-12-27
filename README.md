@@ -122,6 +122,8 @@ Sağ üstteki **Ayarlar** düğmesinden:
 | Tema | Derin, Kor, Yosun, Gece |
 | Arka plan | Dalgalar, fotoğraf ya da düz renk |
 | Varsayılan ana ekran | Ana Ekran tuşunun hangi uygulamayı açtığını gösterir, Android'in seçim ekranını açar |
+| HOME tuşu Eftv'yi açsın | TV varsayılan ana ekranı değiştirmeye izin vermiyorsa HOME tuşunu Eftv'ye bağlar. Varsayılan: kapalı |
+| TV açılınca Eftv gelsin | TV kumandadan ya da fişten açılınca Eftv'yi bir kez öne getirir. Varsayılan: kapalı |
 | TV ayarları | TV'nin kendi ayarları: görüntü, ses, hesaplar |
 | Ağ ayarları | Wi-Fi ve kablo ayarları |
 | Belleği temizle | Arkada bekleyen uygulamaları kapatır; satırda boş ve toplam bellek yazar |
@@ -164,7 +166,7 @@ Betik uygulamayı kurar, içerik listesinin iznini verir ve uygulamayı önceden
 
 ## Varsayılan ana ekran
 
-Ana Ekran tuşunun Eftv'yi açması için iki yol var.
+Ana Ekran (HOME) tuşunun Eftv'yi açması için üç yol var. ONVO / WhaleOS'ta doğrudan üçüncüye geç.
 
 **1. TV'nin menüsünden:** Eftv > Ayarlar > **Varsayılan ana ekran**. Açılan listede Eftv'yi seç, **Varsayılan olarak ayarla** de.
 
@@ -180,14 +182,29 @@ Olup olmadığını şununla kontrol et. Son satırda `tv.dalga.launcher/.Home` 
 cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
 ```
 
-Seçimi hep sen yaparsın. Eftv kendini zorla öne getirmez ve erişilebilirlik servisi kullanmaz. Bazı TV yazılımları seçimi kabul edip uygulamaz; o zaman satırda "Seçildi ama TV uygulamıyor" yazar.
+Bazı TV yazılımları seçimi kabul edip uygulamaz; o zaman satırda "Seçildi ama TV uygulamıyor" yazar. "TV değiştirmeye izin vermiyor" yazıyorsa TV, uygulamaların ana ekran kaydını siliyor demektir ve ilk iki yol çalışmaz.
 
-> **ONVO / WhaleOS:** Menüden seçim bir ONVO TV'de işe yaramadı, adb komutu ise başka bir ana ekran uygulamasıyla çalıştı. Eftv ile denemek için [test planını](docs/onvo-test-plani.md) izle.
+**3. TV izin vermiyorsa HOME tuşunu bağla:** Ayarlar > **HOME tuşu Eftv'yi açsın**. Bunun için bir kez **erişilebilirlik izni** gerekir:
+
+- TV'nin erişilebilirlik listesinde Eftv görünüyorsa oradan aç.
+- Görünmüyorsa (WhaleOS'ta görünmüyor) bu komutları adb kabuğunda çalıştır. Açık olan başka erişilebilirlik servislerine dokunmaz:
+
+```sh
+P=tv.dalga.launcher/tv.dalga.launcher.HomeKeyService
+a=$(settings get secure enabled_accessibility_services)
+case "$a" in null|"") n=$P;; *HomeKeyService*) n=$a;; *) n=$a:$P;; esac
+settings put secure enabled_accessibility_services $n
+settings put secure accessibility_enabled 1
+```
+
+HOME'a kısa basınca Eftv, basılı tutunca TV'nin kendi ekranı açılır. **TV açılınca Eftv gelsin** ayarı da aynı izni kullanır. İkisi de kapalı gelir. Eftv bunların dışında kendini öne getirmez, diğer tuşlara karışmaz ve ekranda ne olduğunu göremez. Telefondaki kumanda uygulamalarının gönderdiği HOME yakalanmayabilir, TV'nin kendi kumandasını kullan.
+
+> **ONVO / WhaleOS 10:** Android 13'lü bir ONVO'da ilk iki yol çalışmadı: TV, Eftv'nin de başka bir ana ekran uygulamasının da kaydını sildi. HOME tuşunu bağlama yolu aynı TV'de küçük bir deneme uygulamasıyla çalıştı.
 
 ### Geri dönmek
 
-- **Bir kerelik:** Ayarlar > TV'nin kendi arayüzünü aç.
-- **Kalıcı:** Ayarlar > Varsayılan ana ekran bölümünden TV'nin arayüzünü seç.
+- **Bir kerelik:** Ayarlar > TV'nin kendi arayüzünü aç. HOME tuşu Eftv'ye bağlıysa HOME'u basılı tutmak da yeter.
+- **Kalıcı:** Ayarlar > Varsayılan ana ekran bölümünden TV'nin arayüzünü seç ya da **HOME tuşu Eftv'yi açsın**'ı kapat.
 - **Tamamen:** Eftv'yi TV'nin uygulama ayarlarından ya da `adb uninstall tv.dalga.launcher` ile kaldır. TV'nin kendi arayüzü silinmediği için geri gelir.
 
 TV'nin kendi arayüzünü `pm disable` ile kapatma: Eftv açılmazsa TV ana ekransız kalır.
@@ -198,7 +215,7 @@ TV'nin kendi arayüzünü `pm disable` ile kapatma: Eftv açılmazsa TV ana ekra
 |---|---|
 | Gezinirken takılıyor | Önce **Senin için satırı**'nı, yetmezse **Animasyonlar**'ı kapat. Fotoğraf ve düz renk, dalgalardan hafiftir |
 | İçerik kartları görünmüyor | **Senin için satırı** açık mı bak, izni onayla. O uygulama içerik paylaşmıyor da olabilir |
-| Ana Ekran tuşu TV'nin arayüzünü açıyor | [Varsayılan ana ekran](#varsayılan-ana-ekran) bölümündeki adb yolunu dene. Başka bir ana ekran uygulamasının HOME tuşunu yakalayan ayarı açıksa kapat |
+| Ana Ekran tuşu TV'nin arayüzünü açıyor | [Varsayılan ana ekran](#varsayılan-ana-ekran) bölümündeki yolları sırayla dene. **HOME tuşu Eftv'yi açsın** satırında "İzin yok" yazıyorsa izin komutunu yeniden çalıştır. Başka bir ana ekran uygulamasının HOME tuşunu yakalayan ayarı açıksa kapat |
 | Bir uygulama listede yok | Ayarlar > **Gizli uygulamalar**'a bak |
 | "Uygulama yüklenmedi" diyor | APK başka bir anahtarla imzalanmış olabilir. [Sürümler sayfasındakini](https://github.com/fatihegeli64-blip/tv-launcher/releases/latest) kullan. Yine olmazsa eskisini kaldırıp yeniden kur; ayarlar sıfırlanır |
 | Uygulamanın kendisi (Netflix, YouTube) içinde takılıyor | **Uygulama açarken temizle**'yi dene. Eftv yalnızca ana ekranı hızlandırır |
@@ -213,6 +230,7 @@ Eftv'de reklam, hesap ve kullanım takibi yok. İnternete yalnızca içerik afi�
 | İnternet | İçerik afişlerini indirmek |
 | Ağ durumu | Yeşil ya da kırmızı bağlantı noktası |
 | Arka plan süreçlerini kapatma | "Belleği temizle" ve "Uygulama açarken temizle" |
+| Erişilebilirlik servisi (isteğe bağlı) | Yalnızca HOME tuşunu Eftv'ye bağlamak ve TV açılınca Eftv'yi getirmek için. Sen izin vermedikçe çalışmaz; ekran içeriğini okuma yetkisi istemez |
 | Uygulama kaldırma isteği | Uygulama menüsündeki kaldırma; onayı Android sorar |
 
 Bütün paketleri görme izni (`QUERY_ALL_PACKAGES`) istenmez. Eftv yalnızca açılabilen uygulamaları ve ana ekranları görür.

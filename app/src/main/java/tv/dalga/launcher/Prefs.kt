@@ -30,6 +30,21 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("ambient", true)
         set(v) = sp.edit().putBoolean("ambient", v).apply()
 
+    /** HOME tuşu Eftv'yi açsın. Erişilebilirlik izni verilmeden etkisizdir. */
+    var homeKey: Boolean
+        get() = sp.getBoolean("home_key", false)
+        set(v) = sp.edit().putBoolean("home_key", v).apply()
+
+    /** TV fişten ya da kumandadan açılınca Eftv bir kez öne gelsin. */
+    var openAtBoot: Boolean
+        get() = sp.getBoolean("open_at_boot", false)
+        set(v) = sp.edit().putBoolean("open_at_boot", v).apply()
+
+    /** Eftv'nin kendiliğinden açıldığı son yeniden başlatma. */
+    var bootSeen: Int
+        get() = sp.getInt("boot_seen", -1)
+        set(v) = sp.edit().putInt("boot_seen", v).apply()
+
     /** İçerik listesini doldurması bir kez istenmiş uygulamalar. */
     var asked: Set<String>
         get() = sp.getStringSet("asked", null).orEmpty()

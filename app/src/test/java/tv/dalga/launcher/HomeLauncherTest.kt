@@ -160,12 +160,17 @@ class HomeLauncherTest {
         assertTrue(view.focusedApp()!!.pkg != focused.pkg)
     }
 
-    @Test fun `giris ve canli tv koduna, servise ya da fazla izne yer yok`() {
+    @Test fun `giris ve canli tv koduna, fazla servise ya da izne yer yok`() {
         val info = pm.getPackageInfo(ctx.packageName, PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS or PackageManager.GET_PERMISSIONS)
         assertEquals(setOf("tv.dalga.launcher.HomeActivity", eftv.className), info.activities!!.map { it.name }.toSet())
-        assertTrue(info.services.isNullOrEmpty())
+        assertEquals(listOf("tv.dalga.launcher.HomeKeyService"), info.services!!.map { it.name })
+        assertEquals("android.permission.BIND_ACCESSIBILITY_SERVICE", info.services!![0].permission)
+        // Servis ekranda ne olduğunu göremez: pencere içeriği kapalı, hiçbir olay türü istenmiyor.
+        val key = File("src/main/res/xml/home_key.xml").readText()
+        assertTrue("canRetrieveWindowContent=\"false\"" in key)
+        assertFalse("accessibilityEventTypes" in key)
         assertEquals(PERMISSIONS, info.requestedPermissions!!.toSet())
-        val banned = Regex("TvView|TvInput|KEYCODE_TV|KEYCODE_STB|KEYCODE_AVR|HDMI|passthrough|AccessibilityService\\b(?!Info)|setComponentEnabledSetting\\([^)]*DISABLED", RegexOption.IGNORE_CASE)
+        val banned = Regex("TvView|TvInput|KEYCODE_TV|KEYCODE_STB|KEYCODE_AVR|HDMI|passthrough|AccessibilityNodeInfo|rootInActiveWindow|setComponentEnabledSetting\\([^)]*DISABLED", RegexOption.IGNORE_CASE)
         val bad = File("src/main").walk().filter { it.extension in setOf("kt", "xml") }
             .flatMap { f ->
                 f.readLines().map(String::trim).filter { !it.startsWith("*") && !it.startsWith("//") && !it.startsWith("import ") }

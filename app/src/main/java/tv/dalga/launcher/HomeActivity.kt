@@ -97,7 +97,10 @@ class HomeActivity : Activity(), HomeView.Host {
         rescan()
     }
 
+    private val release = Runnable { view.trimMemory(true) }
+
     override fun onDestroy() {
+        Work.main.removeCallbacks(release)
         launcherApps.unregisterCallback(packages)
         if (live?.get() === this) live = null
         super.onDestroy()
@@ -105,6 +108,7 @@ class HomeActivity : Activity(), HomeView.Host {
 
     override fun onStart() {
         super.onStart()
+        Work.main.removeCallbacks(release)
         registerReceiver(ticker, IntentFilter(Intent.ACTION_TIME_TICK).apply {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
@@ -119,6 +123,8 @@ class HomeActivity : Activity(), HomeView.Host {
         unregisterReceiver(ticker)
         network.stop()
         forYou.stop()
+        // HOME servisi bağlıyken süreç hiç "önbellekte" sayılmaz ve sistem belleği geri istemez; izlenen uygulamaya kendimiz bırakalım.
+        if (HomeKeyService.live != null) Work.main.postDelayed(release, RELEASE_MS)
         super.onStop()
     }
 
@@ -126,6 +132,7 @@ class HomeActivity : Activity(), HomeView.Host {
         super.onResume()
         // İzin ekran açıkken, kurulum betiğiyle verilmiş olabilir.
         if (prefs.forYou && !safe && forYou.start()) loadForYou()
+        inFront = true
         view.speak = getSystemService(AccessibilityManager::class.java)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).isNotEmpty()
         view.resumeScene()
@@ -135,6 +142,7 @@ class HomeActivity : Activity(), HomeView.Host {
     }
 
     override fun onPause() {
+        inFront = false
         view.pauseScene()
         super.onPause()
     }
@@ -391,10 +399,27 @@ class HomeActivity : Activity(), HomeView.Host {
                 val name = if (home?.packageName == packageName) getString(R.string.app_name) else home?.loadLabel(packageManager)?.toString()
                 add(PanelRow(R.drawable.ic_home, getString(R.string.set_default),
                     when {
+                        Device.tvBlocksHome(this@HomeActivity) ->
+                            getString(if (keyOn()) R.string.set_default_key else R.string.set_default_blocked)
                         name == null -> getString(R.string.set_default_none)
                         home?.packageName != packageName && Device.isHomeChosen(this@HomeActivity) -> getString(R.string.set_default_ignored, name)
                         else -> getString(R.string.set_default_now, name)
-                    }) { chooseHome() })
+                    }) { if (Device.tvBlocksHome(this@HomeActivity)) view.flash(getString(R.string.msg_home_blocked)) else chooseHome() })
+                // Android seçimi uyguluyorsa ikisine de gerek yok.
+                if (home?.packageName != packageName) {
+                    val wait = getString(R.string.set_key_wait)
+                    fun state(v: Boolean) = if (!v) off else if (HomeKeyService.live == null) wait else on
+                    add(PanelRow(R.drawable.ic_home, getString(R.string.set_key), getString(R.string.set_key_sub), state(prefs.homeKey)) {
+                        prefs.homeKey = !prefs.homeKey
+                        keyChanged(prefs.homeKey)
+                    })
+                    add(PanelRow(R.drawable.ic_tv, getString(R.string.set_boot), getString(R.string.set_boot_sub), state(prefs.openAtBoot)) {
+                        prefs.openAtBoot = !prefs.openAtBoot
+                        // Ayar açılır açılmaz değil, TV'nin sonraki açılışında çalışsın.
+                        prefs.bootSeen = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, 0)
+                        keyChanged(prefs.openAtBoot)
+                    })
+                }
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv), getString(R.string.set_tv_sub)) { settings(Settings.ACTION_SETTINGS) })
                 add(PanelRow(R.drawable.ic_wifi, getString(R.string.set_network)) { openNetwork() })
                 add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean), getString(R.string.set_clean_sub, mem.freeMb, mem.totalMb)) { clean() })
@@ -422,6 +447,20 @@ class HomeActivity : Activity(), HomeView.Host {
             }
         })
         view.invalidate()
+    }
+
+    private fun keyOn() = prefs.homeKey && HomeKeyService.live != null
+
+    private fun keyChanged(on: Boolean) {
+        HomeKeyService.live?.listen()
+        view.panel.refresh()
+        if (!on || HomeKeyService.live != null) return
+        view.panel.push(PanelPage(getString(R.string.key_page), getString(R.string.key_page_sub)) {
+            listOf(
+                PanelRow(R.drawable.ic_settings, getString(R.string.key_open), getString(R.string.key_open_sub)) { settings(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+                PanelRow(R.drawable.ic_info, getString(R.string.key_adb), getString(R.string.key_adb_sub), enabled = false) {},
+            )
+        })
     }
 
     private fun forYouOn() = prefs.forYou && !safe && ForYou.allowed(this)
@@ -564,10 +603,8 @@ class HomeActivity : Activity(), HomeView.Host {
     }
 
     private fun openStockHome() {
-        val home = AppRepository.otherHomes(this).firstOrNull()
-        val opened = home != null &&
-            start(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClassName(home.packageName, home.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        if (!opened) view.flash(getString(R.string.msg_no_stock))
+        val home = Device.stockHome(this)
+        if (home == null || !start(home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) view.flash(getString(R.string.msg_no_stock))
     }
 
     private fun settings(action: String, data: Uri? = null) {
@@ -582,8 +619,20 @@ class HomeActivity : Activity(), HomeView.Host {
         false
     }
 
-    private companion object {
-        const val REQUEST_HOME = 1
-        var live: WeakReference<HomeActivity>? = null
+    companion object {
+        private const val REQUEST_HOME = 1
+        private const val RELEASE_MS = 20_000L
+        private var live: WeakReference<HomeActivity>? = null
+
+        /** Eftv şu an ekranda mı? */
+        var inFront = false
+            private set
+
+        /** İzin, Ayarlar açıkken telefondan verilmiş olabilir. */
+        fun refreshPanel() {
+            val a = live?.get() ?: return
+            a.view.panel.refresh()
+            a.view.invalidate()
+        }
     }
 }

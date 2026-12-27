@@ -26,12 +26,13 @@ printf "Eftv varsayılan ana ekran olsun mu? [e/H] "
 read -r CEVAP || CEVAP=h
 case "$CEVAP" in
     e|E|evet|EVET)
-        adb -s "$TV" shell cmd package set-home-activity $PKG/.Home
+        adb -s "$TV" shell cmd package set-home-activity $PKG/.Home || true
         # Bazı TV'ler "Success" der ama seçimi uygulamaz. Sonuca bak.
         NOW=$(adb -s "$TV" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r' | tail -n 1)
         case "$NOW" in
             $PKG/*) echo "Eftv varsayılan ana ekran oldu." ;;
-            *) echo "TV bu seçimi uygulamadı; Ana Ekran tuşu hâlâ şunu açıyor: $NOW" ;;
+            *) echo "TV bu seçimi uygulamadı; Ana Ekran tuşu hâlâ şunu açıyor: $NOW"
+               echo "Eftv > Ayarlar > \"HOME tuşu Eftv'yi açsın\" yolunu dene; izni README'de." ;;
         esac ;;
     *) echo "Varsayılan ana ekran değiştirilmedi. Eftv > Ayarlar > Varsayılan ana ekran bölümünden seçebilirsin." ;;
 esac

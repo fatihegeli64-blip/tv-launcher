@@ -60,6 +60,17 @@ object Device {
     fun canBeHome(ctx: Context): Boolean =
         ctx.packageManager.getComponentEnabledSetting(homeAlias(ctx)) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 
+    /**
+     * Bazı TV'ler kurulumda HOME kategorisini siler: aday kapalı değildir ama sistem onu hiç bulamaz. O zaman Android'in
+     * varsayılan seçimi ne menüden ne adb ile çalışır.
+     */
+    fun tvBlocksHome(ctx: Context): Boolean = canBeHome(ctx) && ctx.packageManager
+        .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(ctx.packageName), 0).isEmpty()
+
+    /** TV'nin kendi ana ekranını açan istek, yoksa null. */
+    fun stockHome(ctx: Context): Intent? = AppRepository.otherHomes(ctx).firstOrNull()
+        ?.let { Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClassName(it.packageName, it.name) }
+
     /** Yeni sürümün ilk açılışı. */
     fun upgrade(ctx: Context) {
         val prefs = Prefs(ctx)

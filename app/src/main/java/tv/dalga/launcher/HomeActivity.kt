@@ -413,12 +413,6 @@ class HomeActivity : Activity(), HomeView.Host {
                         prefs.homeKey = !prefs.homeKey
                         keyChanged(prefs.homeKey)
                     })
-                    add(PanelRow(R.drawable.ic_tv, getString(R.string.set_boot), getString(R.string.set_boot_sub), state(prefs.openAtBoot)) {
-                        prefs.openAtBoot = !prefs.openAtBoot
-                        // Ayar açılır açılmaz değil, TV'nin sonraki açılışında çalışsın.
-                        prefs.bootSeen = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, 0)
-                        keyChanged(prefs.openAtBoot)
-                    })
                 }
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv), getString(R.string.set_tv_sub)) { settings(Settings.ACTION_SETTINGS) })
                 add(PanelRow(R.drawable.ic_wifi, getString(R.string.set_network)) { openNetwork() })

@@ -107,8 +107,6 @@
     <string name="set_key">HOME tuşu Eftv\'yi açsın</string>
     <string name="set_key_sub">Basılı tutunca TV\'nin ekranı açılır</string>
     <string name="set_key_wait">İzin yok</string>
-    <string name="set_boot">TV açılınca Eftv gelsin</string>
-    <string name="set_boot_sub">Kumandadan ya da fişten açınca</string>
     <string name="msg_home_blocked">Bu TV başka bir ana ekrana izin vermiyor. HOME tuşu Eftv\'yi açsın ayarını kullan</string>
     <string name="key_page">Bir kez izin gerekiyor</string>
     <string name="key_page_sub">Eftv yalnızca HOME tuşuna bakar</string>

@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.provider.Settings
 import android.view.KeyEvent
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -52,8 +51,6 @@ class HomeKeyTest {
         return running.get().also { it.onServiceConnected(); Work.io.submit {}.get(20, TimeUnit.SECONDS) }
     }
 
-    private fun boots(n: Int) = Settings.Global.putInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, n)
-
     private fun pass(ms: Long) = ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
 
     private fun opened(): String? = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.component?.className
@@ -61,13 +58,13 @@ class HomeKeyTest {
     private fun HomeKeyService.key(action: Int, code: Int = KeyEvent.KEYCODE_HOME, repeat: Int = 0, flags: Int = 0) =
         onKeyEvent(KeyEvent(0, 0, action, code, repeat, 0, 0, 0, flags))
 
-    @Test fun `ayarlar kapali gelir ve kapaliyken HOME TV'ye kalir`() {
+    @Test fun `ayar kapali gelir ve kapaliyken HOME TV'ye kalir`() {
         choose(stock)
-        assertFalse(prefs.homeKey || prefs.openAtBoot)
+        assertFalse(prefs.homeKey)
         val s = service()
         assertFalse(s.key(KeyEvent.ACTION_DOWN))
         assertFalse(s.key(KeyEvent.ACTION_UP))
-        ctx.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON)); pass(30_000)
+        pass(2_000)
         assertNull(opened())
     }
 
@@ -134,43 +131,11 @@ class HomeKeyTest {
         assertFalse(service().key(KeyEvent.ACTION_DOWN))
     }
 
-    @Test fun `TV yeniden baslayinca Eftv acilir, servis ayni acilista yeniden baglanirsa acilmaz`() {
-        choose(stock); prefs.openAtBoot = true; prefs.bootSeen = 4; boots(5)
+    @Test fun `kendiliginden hicbir ekran acilmaz, canli TV kaplanmaz`() {
+        choose(stock); prefs.homeKey = true
         service()
-        assertEquals("tv.dalga.launcher.HomeActivity", opened())
-        // Bu testte ekran hiç gelmiyor: TV'nin ekranı üste çıkmış gibi, sınırlı sayıda yeniden dener.
+        // Servis bağlandı, izin açık; yine de HOME'a basılmadan hiçbir şey öne gelmez.
         pass(60_000)
-        repeat(HomeKeyService.BOOT_RETRY.size) { assertEquals("tv.dalga.launcher.HomeActivity", opened()) }
-        assertNull(opened())
-        running.destroy()
-        service(); pass(60_000)
-        assertNull(opened())
-    }
-
-    @Test fun `acilista bir tusa basilinca Eftv bir daha one gelmez`() {
-        choose(stock); prefs.openAtBoot = true; boots(6)
-        val s = service()
-        assertEquals("tv.dalga.launcher.HomeActivity", opened())
-        assertFalse(s.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT))
-        pass(60_000)
-        assertNull(opened())
-    }
-
-    @Test fun `kumandadan acilinca Eftv gelir, kapanirken gelmez`() {
-        choose(stock); prefs.openAtBoot = true; boots(7); prefs.bootSeen = 7
-        service()
-        assertNull(opened())
-        ctx.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF)); pass(10_000)
-        assertNull(opened())
-        ctx.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON)); pass(0)
-        assertEquals("tv.dalga.launcher.HomeActivity", opened())
-        // Açan güç tuşunun bırakılması sayılmaz: TV'nin ekranı üste çıkarsa Eftv yine gelir.
-        running.get().key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_POWER)
-        pass(HomeKeyService.WAKE_RETRY[0])
-        assertEquals("tv.dalga.launcher.HomeActivity", opened())
-        assertFalse(running.get().key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)); pass(60_000)
-        assertNull(opened())
-        ctx.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF)); pass(10_000)
         assertNull(opened())
     }
 

@@ -17,17 +17,17 @@ Buradaki adımlar **TV'de elle** yapılır. "Sonuç" sütununu sen doldur.
 | 1.3 | Android **Ayarlar > Erişilebilirlik**'e bak | Eftv listede olabilir ama kapalıdır; başka servis açıksa hâlâ açıktır | |
 | 1.4 | Eftv ana ekranına ve Ayarlar'a bak | Canlı TV ve HDMI satırı, "Ana ekran koruması" ve "Ana Ekran tuşu" yoktur | |
 
-## 2. HOME tuşu ve TV açılışı
+## 2. HOME tuşu
 
-Bu ONVO'da (WhaleOS, TV arayüzü 10.4.13) TV, uygulamaların ana ekran kaydını kurulumda siliyor. Android'in varsayılan seçimi menüden de `set-home-activity` komutuyla da çalışmıyor: "Failed to set default home". HOME tuşunu erişilebilirlik servisiyle yakalamak aynı TV'de deneme uygulamasıyla çalıştı. İzin komutu [README](../README.md#varsayılan-ana-ekran)'de.
+Bu ONVO'da (WhaleOS, TV arayüzü 10.4.13) TV, uygulamaların ana ekran kaydını kurulumda siliyor. Android'in varsayılan seçimi menüden de `set-home-activity` komutuyla da çalışmıyor: "Failed to set default home". HOME tuşunu erişilebilirlik servisiyle yakalamak aynı TV'de deneme uygulamasıyla çalıştı. İzin komutu [README](../README.md#varsayılan-ana-ekran)'de. Servis yalnızca HOME tuşuna bakar; kendiliğinden hiçbir ekranı öne getirmez.
 
 | # | Yapılacak | Beklenen | Sonuç |
 |---|---|---|---|
-| H.1 | **HOME tuşu Eftv'yi açsın** ve **TV açılınca Eftv gelsin** satırlarını aç, izin komutunu çalıştır | İki satırda da "Açık" yazar | |
+| H.1 | **HOME tuşu Eftv'yi açsın** satırını aç, izin komutunu çalıştır | Satırda "Açık" yazar | |
 | H.2 | YouTube'dayken kumandadan HOME'a kısa bas | Eftv gelir | |
 | H.3 | HOME'a 1 saniye basılı tut | TV'nin kendi ekranı gelir | |
-| H.4 | Kumandadan kapat, 1 dakika sonra aç | Eftv birkaç saniye içinde gelir | |
-| H.5 | Fişi çek, 30 saniye sonra tak ve aç | Eftv 20 saniye içinde gelir; izin durur | |
+| H.4 | Canlı TV / uydu yayınını aç, 1 dakika izle, kanal değiştir | Ses ve görüntü yerinde; Eftv öne çıkıp yayını kaplamaz | |
+| H.5 | Kumandadan kapat, 1 dakika sonra aç; sonra fişi çek-tak | TV eski haliyle açılır (kendi ekranı); yayın bozulmaz; izin durur | |
 | H.6 | HDMI, kaynak, ses ve kanal tuşlarına bas | Eskisi gibi çalışır | |
 | H.7 | HOME ayarını kapat, HOME'a bas | TV'nin kendi ekranı gelir | |
 

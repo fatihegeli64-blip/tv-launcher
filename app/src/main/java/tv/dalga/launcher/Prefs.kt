@@ -35,16 +35,6 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("home_key", false)
         set(v) = sp.edit().putBoolean("home_key", v).apply()
 
-    /** TV fişten ya da kumandadan açılınca Eftv bir kez öne gelsin. */
-    var openAtBoot: Boolean
-        get() = sp.getBoolean("open_at_boot", false)
-        set(v) = sp.edit().putBoolean("open_at_boot", v).apply()
-
-    /** Eftv'nin kendiliğinden açıldığı son yeniden başlatma. */
-    var bootSeen: Int
-        get() = sp.getInt("boot_seen", -1)
-        set(v) = sp.edit().putInt("boot_seen", v).apply()
-
     /** İçerik listesini doldurması bir kez istenmiş uygulamalar. */
     var asked: Set<String>
         get() = sp.getStringSet("asked", null).orEmpty()
@@ -66,7 +56,7 @@ class Prefs(ctx: Context) {
 
     /** Kaldırılan özelliklerin ayarlarını temizler; diğer tercihler aynen kalır. */
     fun upgrade() = sp.edit().apply {
-        for (k in listOf("inputs", "route_live", "route_port", "trail", "channel", "guarded_boot", "stepped_aside")) remove(k)
+        for (k in listOf("inputs", "route_live", "route_port", "trail", "channel", "guarded_boot", "stepped_aside", "open_at_boot", "boot_seen")) remove(k)
         putInt("version", BuildConfig.VERSION_CODE)
     }.apply()
 

@@ -123,7 +123,6 @@ Sağ üstteki **Ayarlar** düğmesinden:
 | Arka plan | Dalgalar, fotoğraf ya da düz renk |
 | Varsayılan ana ekran | Ana Ekran tuşunun hangi uygulamayı açtığını gösterir, Android'in seçim ekranını açar |
 | HOME tuşu Eftv'yi açsın | TV varsayılan ana ekranı değiştirmeye izin vermiyorsa HOME tuşunu Eftv'ye bağlar. Varsayılan: kapalı |
-| TV açılınca Eftv gelsin | TV kumandadan ya da fişten açılınca Eftv'yi bir kez öne getirir. Varsayılan: kapalı |
 | TV ayarları | TV'nin kendi ayarları: görüntü, ses, hesaplar |
 | Ağ ayarları | Wi-Fi ve kablo ayarları |
 | Belleği temizle | Arkada bekleyen uygulamaları kapatır; satırda boş ve toplam bellek yazar |
@@ -197,7 +196,7 @@ settings put secure enabled_accessibility_services $n
 settings put secure accessibility_enabled 1
 ```
 
-HOME'a kısa basınca Eftv, basılı tutunca TV'nin kendi ekranı açılır. **TV açılınca Eftv gelsin** ayarı da aynı izni kullanır. İkisi de kapalı gelir. Eftv bunların dışında kendini öne getirmez, diğer tuşlara karışmaz ve ekranda ne olduğunu göremez. Telefondaki kumanda uygulamalarının gönderdiği HOME yakalanmayabilir, TV'nin kendi kumandasını kullan.
+HOME'a kısa basınca Eftv, basılı tutunca TV'nin kendi ekranı açılır. Ayar kapalı gelir. Eftv yalnızca sen HOME'a bastığında açılır; kendiliğinden öne gelmez (izlediğin canlı TV'yi ya da başka bir uygulamayı kaplamaz), diğer tuşlara karışmaz ve ekranda ne olduğunu göremez. Telefondaki kumanda uygulamalarının gönderdiği HOME yakalanmayabilir, TV'nin kendi kumandasını kullan.
 
 > **ONVO / WhaleOS 10:** Android 13'lü bir ONVO'da ilk iki yol çalışmadı: TV, Eftv'nin de başka bir ana ekran uygulamasının da kaydını sildi. HOME tuşunu bağlama yolu aynı TV'de küçük bir deneme uygulamasıyla çalıştı.
 
@@ -230,7 +229,7 @@ Eftv'de reklam, hesap ve kullanım takibi yok. İnternete yalnızca içerik afi�
 | İnternet | İçerik afişlerini indirmek |
 | Ağ durumu | Yeşil ya da kırmızı bağlantı noktası |
 | Arka plan süreçlerini kapatma | "Belleği temizle" ve "Uygulama açarken temizle" |
-| Erişilebilirlik servisi (isteğe bağlı) | Yalnızca HOME tuşunu Eftv'ye bağlamak ve TV açılınca Eftv'yi getirmek için. Sen izin vermedikçe çalışmaz; ekran içeriğini okuma yetkisi istemez |
+| Erişilebilirlik servisi (isteğe bağlı) | Yalnızca HOME tuşunu Eftv'ye bağlamak için. Sen izin vermedikçe çalışmaz; ekran içeriğini okuma yetkisi istemez |
 | Uygulama kaldırma isteği | Uygulama menüsündeki kaldırma; onayı Android sorar |
 
 Bütün paketleri görme izni (`QUERY_ALL_PACKAGES`) istenmez. Eftv yalnızca açılabilen uygulamaları ve ana ekranları görür.

@@ -64,6 +64,14 @@
     <string name="set_foryou">For you row</string>
     <string name="set_foryou_sub">Continue watching and app picks</string>
     <string name="set_foryou_empty">No picks from your apps yet</string>
+    <string name="inputs">Inputs</string>
+    <string name="input_live">Live TV</string>
+    <string name="input_sub">Switch to this input</string>
+    <string name="input_hide">Hide</string>
+    <string name="input_hide_sub">Remove this input from the row</string>
+    <string name="set_inputs">Inputs row</string>
+    <string name="set_inputs_sub">Live TV, HDMI and AV shortcuts</string>
+    <string name="set_inputs_hidden">Hidden inputs</string>
     <string name="set_ambient">Ambient screen</string>
     <string name="set_ambient_sub">Large clock after 3 idle minutes</string>
     <string name="msg_no_permission">Can\'t show picks without permission</string>

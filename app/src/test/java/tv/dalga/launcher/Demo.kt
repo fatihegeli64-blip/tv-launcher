@@ -60,9 +60,11 @@ class FakeHost : HomeView.Host {
     lateinit var onMenu: (AppEntry) -> Unit
     override fun open(a: AppEntry) { log += "open:${a.label}" }
     override fun open(w: WatchEntry) { log += "watch:${w.title}" }
+    override fun open(i: InputEntry) { log += "input:${i.label}" }
     override fun shelfShown(a: AppEntry) { shelf = a.label }
     var shelf: String? = null
     override fun menu(a: AppEntry) { log += "menu:${a.label}"; if (::onMenu.isInitialized) onMenu(a) }
+    override fun inputMenu(i: InputEntry) { log += "inputmenu:${i.label}" }
     override fun addToDock() { log += "add" }
     override fun top(id: Int) { log += "top:$id" }
     override fun dockReordered(order: List<AppEntry>) { log += "order:" + order.joinToString(",") { it.label } }
@@ -101,6 +103,13 @@ class Stage(w: Int = 1920, h: Int = 1080, count: Int = Int.MAX_VALUE, dockSize: 
         view.resumeScene()
         settle()
     }
+
+    fun demoInputs() = listOf(
+        InputEntry("live", "Canlı TV", R.drawable.ic_tv, listOf(Intent())),
+        InputEntry("hdmi1", "HDMI 1", R.drawable.ic_hdmi, listOf(Intent())),
+        InputEntry("hdmi2", "HDMI 2", R.drawable.ic_hdmi, listOf(Intent())),
+        InputEntry("av", "AV", R.drawable.ic_av, listOf(Intent())),
+    )
 
     fun demoWatch(i: Int, app: AppEntry = entries[i % entries.size]): WatchEntry {
         val (title, sub, progress) = POSTERS[i % POSTERS.size]

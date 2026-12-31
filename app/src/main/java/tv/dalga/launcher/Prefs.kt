@@ -45,6 +45,16 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("boot_seen", -1)
         set(v) = sp.edit().putInt("boot_seen", v).apply()
 
+    /** Girişler satırı (Canlı TV, HDMI, AV) ana ekranda görünsün. */
+    var inputRow: Boolean
+        get() = sp.getBoolean("input_row", true)
+        set(v) = sp.edit().putBoolean("input_row", v).apply()
+
+    /** Kullanıcının satırdan gizlediği girişlerin anahtarları. */
+    var hiddenInputs: Set<String>
+        get() = sp.getStringSet("hidden_inputs", null).orEmpty().toSet()
+        set(v) = sp.edit().putStringSet("hidden_inputs", v).apply()
+
     /** İçerik listesini doldurması bir kez istenmiş uygulamalar. */
     var asked: Set<String>
         get() = sp.getStringSet("asked", null).orEmpty()

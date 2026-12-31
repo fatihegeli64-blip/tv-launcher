@@ -64,6 +64,14 @@
     <string name="set_foryou">Senin için satırı</string>
     <string name="set_foryou_sub">Yarım kalanlar ve uygulama önerileri</string>
     <string name="set_foryou_empty">Uygulamalar henüz öneri vermedi</string>
+    <string name="inputs">Girişler</string>
+    <string name="input_live">Canlı TV</string>
+    <string name="input_sub">Bu girişe geç</string>
+    <string name="input_hide">Gizle</string>
+    <string name="input_hide_sub">Bu girişi satırdan kaldır</string>
+    <string name="set_inputs">Girişler satırı</string>
+    <string name="set_inputs_sub">Canlı TV, HDMI ve AV kısayolları</string>
+    <string name="set_inputs_hidden">Gizli girişler</string>
     <string name="set_ambient">Bekleme ekranı</string>
     <string name="set_ambient_sub">3 dakika dokunulmazsa büyük saat</string>
     <string name="msg_no_permission">İzin verilmediği için öneriler gösterilemiyor</string>

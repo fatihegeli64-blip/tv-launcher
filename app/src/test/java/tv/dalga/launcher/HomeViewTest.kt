@@ -116,6 +116,27 @@ class HomeViewTest {
         s.view.setWatch(emptyList()); assertEquals(Section.DOCK, s.view.section)
     }
 
+    @Test fun `girisler satiri senin icin ile izgara arasindadir ve girisi acar`() {
+        val s = Stage(watch = 4)
+        s.view.setInputs(s.demoInputs()); s.settle()
+        s.key(KEYCODE_DPAD_DOWN); assertEquals(Section.WATCH, s.view.section)
+        s.key(KEYCODE_DPAD_DOWN); assertEquals(Section.INPUTS, s.view.section)
+        s.key(KEYCODE_DPAD_RIGHT); s.key(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("input:HDMI 1"), s.host.log)
+        s.key(KEYCODE_DPAD_DOWN); assertEquals(Section.GRID, s.view.section)
+        s.key(KEYCODE_DPAD_UP); assertEquals(Section.INPUTS, s.view.section)
+        // Satır boşalınca odak uygulamaya iner.
+        s.view.setInputs(emptyList()); assertEquals(Section.DOCK, s.view.section)
+    }
+
+    @Test fun `senin icin yokken girisler satirina dogrudan inilir ve basili tutmak menu acar`() {
+        val s = Stage()
+        s.view.setInputs(s.demoInputs()); s.settle()
+        s.key(KEYCODE_DPAD_DOWN); assertEquals(Section.INPUTS, s.view.section)
+        s.hold(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("inputmenu:Canlı TV"), s.host.log)
+    }
+
     @Test fun `TV, HDMI, kaynak ve uretici tuslari hicbir durumda yakalanmaz`() {
         val ours = setOf(
             KEYCODE_DPAD_LEFT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_UP, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER, KEYCODE_BACK, KEYCODE_MENU,
@@ -304,6 +325,7 @@ class HomeViewTest {
                 i % 400 == 0 -> s.view.openSearch(s.entries.take(5)) {}
                 i % 151 == 0 -> s.view.setApps(s.entries.shuffled(r).take(r.nextInt(8)), s.entries.shuffled(r).take(r.nextInt(17)))
                 i % 97 == 0 -> s.view.setWatch(s.watchEntries.take(r.nextInt(7)))
+                i % 83 == 0 -> s.view.setInputs(if (r.nextBoolean()) s.demoInputs().take(1 + r.nextInt(4)) else emptyList())
                 i % 71 == 0 -> s.view.setShelves(shelves.filter { r.nextBoolean() }.mapValues { it.value.take(1 + r.nextInt(5)) })
                 i % 53 == 0 -> s.view.goHome()
                 r.nextInt(12) == 0 -> s.hold(KEYCODE_DPAD_CENTER)

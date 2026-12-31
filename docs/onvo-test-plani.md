@@ -12,10 +12,10 @@ Buradaki adımlar **TV'de elle** yapılır. "Sonuç" sütununu sen doldur.
 
 | # | Yapılacak | Beklenen | Sonuç |
 |---|---|---|---|
-| 1.1 | `eftv-1.7.apk`'yı eskisinin üstüne kur | "Uygulama yüklendi"; imza ya da sürüm hatası çıkmaz | |
+| 1.1 | `eftv-2.0.apk`'yı eskisinin üstüne kur | "Uygulama yüklendi"; imza ya da sürüm hatası çıkmaz | |
 | 1.2 | Eftv'yi uygulama listesinden aç | Ana ekran gelir; favoriler, sıra, gizliler ve tema eskisi gibidir | |
 | 1.3 | Android **Ayarlar > Erişilebilirlik**'e bak | Eftv listede olabilir ama kapalıdır; başka servis açıksa hâlâ açıktır | |
-| 1.4 | Eftv ana ekranına ve Ayarlar'a bak | Canlı TV ve HDMI satırı, "Ana ekran koruması" ve "Ana Ekran tuşu" yoktur | |
+| 1.4 | Eftv ana ekranına ve Ayarlar'a bak | "Ana ekran koruması" ve "Ana Ekran tuşu" ayarı yoktur. "Senin için" altında Girişler satırı görünebilir (bkz. bölüm 4) | |
 
 ## 2. HOME tuşu ve TV açılışı
 
@@ -111,6 +111,23 @@ WhaleOS'un açılışta kendi arayüzünü ya da son izlenen kanalı göstermesi
 | 6.1 | Modemi kapat ya da Wi-Fi'ı kes | Eftv açık kalır, nokta kırmızı olur | |
 | 6.2 | İnternetsizken TV'yi kapatıp aç | Ana ekran ve uygulama simgeleri gelir | |
 | 6.3 | İnterneti geri aç | Nokta kendiliğinden yeşil olur | |
+
+## 7. Girişler satırı
+
+"Senin için" satırının altındaki Canlı TV / HDMI / AV kısayolları. Satır yalnızca TV girişleri Android'e bildiriyorsa görünür; **kaplama ya da donma bırakmaması** ve **çalışmayan kutuların gizlenebilmesi** önemli.
+
+| # | Yapılacak | Beklenen | Sonuç |
+|---|---|---|---|
+| 7.1 | Eftv'de aşağı in, "Senin için"in altındaki **Girişler** satırını bul | Canlı TV ve varsa HDMI 1-3, AV kutuları görünür | |
+| 7.2 | **Canlı TV**'yi seç | TV'nin canlı yayın / uydu ekranı açılır | |
+| 7.3 | Canlı TV'den HOME ile Eftv'ye dön | Eftv gelir, yayın kapanır, donma olmaz | |
+| 7.4 | **HDMI 1** (bir cihaz takılıysa) seç | TV o HDMI girişine geçer | |
+| 7.5 | Çalışmayan ya da açılmayan bir kutuya bas | Bir şey olmazsa not et: hangi kutu, ne oldu | |
+| 7.6 | Açılmayan kutuyu **basılı tut > Gizle** | Kutu satırdan kalkar | |
+| 7.7 | **Ayarlar > Gizli girişler** | Gizlenen giriş listede; seçince geri gelir | |
+| 7.8 | **Ayarlar > Girişler satırı**'nı kapat | Satır tümüyle kaybolur; tekrar açınca gelir | |
+
+7.5'te hangi kutuların açıldığını / açılmadığını yazman önemli: açılmayanları ya düzeltiriz ya da gizleriz.
 
 ## Geri dönüş
 

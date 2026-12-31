@@ -36,9 +36,11 @@ open class HomeView(
     interface Host {
         fun open(a: AppEntry)
         fun open(w: WatchEntry)
+        fun open(i: InputEntry)
         /** Üst bölüm bu uygulamaya geçti; içeriklerinin afişleri gerekiyor. */
         fun shelfShown(a: AppEntry)
         fun menu(a: AppEntry)
+        fun inputMenu(i: InputEntry)
         fun addToDock()
         fun top(id: Int)
         fun dockReordered(order: List<AppEntry>)
@@ -46,10 +48,15 @@ open class HomeView(
     }
 
     /** Yukarıdan aşağıya sırayla. */
-    enum class Section { TOP, SHELF, DOCK, WATCH, GRID }
+    enum class Section { TOP, SHELF, DOCK, WATCH, INPUTS, GRID }
 
     /** Odaklanabilir bir öğe. f: odak miktarı; sınırlar son çizilen konumdur, fare ve dokunma için. */
-    class Cell(@JvmField val app: AppEntry?, @JvmField val watch: WatchEntry? = null, @JvmField val id: Int = 0) {
+    class Cell(
+        @JvmField val app: AppEntry?,
+        @JvmField val watch: WatchEntry? = null,
+        @JvmField val id: Int = 0,
+        @JvmField val input: InputEntry? = null,
+    ) {
         @JvmField val art: Artwork? = app ?: watch
         @JvmField val f = Spring(0f, 22f)
         @JvmField val box = RectF()
@@ -107,6 +114,7 @@ open class HomeView(
     private var top = emptyList<Cell>()
     private var dock = emptyList<Cell>()
     private var watch = emptyList<Cell>()
+    private var inputs = emptyList<Cell>()
     private var grid = emptyList<Cell>()
 
     /** Ana ekran sırasında üstünde durulan uygulamanın içerikleri. */
@@ -121,6 +129,7 @@ open class HomeView(
     private var shelfIndex = 0
     private var dockIndex = 0
     private var watchIndex = 0
+    private var inputsIndex = 0
     private var gridIndex = 0
     var moving = false
         private set
@@ -128,6 +137,7 @@ open class HomeView(
     private val camera = Spring(0f, 16f, 0.1f)
     private val dockScroll = Spring(0f, 18f, 0.1f)
     private val watchScroll = Spring(0f, 18f, 0.1f)
+    private val inputsScroll = Spring(0f, 18f, 0.1f)
     private val shelfScroll = Spring(0f, 18f, 0.1f)
 
     /** Büyük kartların ve yerlerine geçen başlığın görünürlüğü, 0..1. */
@@ -164,6 +174,7 @@ open class HomeView(
     private var date = ""
     private val allApps = context.getString(R.string.all_apps)
     private val forYou = context.getString(R.string.for_you)
+    private val inputsLabel = context.getString(R.string.inputs)
     private val opening = context.getString(R.string.opening)
 
     /** Cihaz kare yetiştiremiyorsa süslemeler kapanır (bkz. [judge]). */
@@ -213,6 +224,16 @@ open class HomeView(
         watchIndex = watchIndex.coerceIn(0, max(0, watch.size - 1))
         if (section == Section.WATCH && watch.isEmpty()) section = Section.DOCK
         if (search.isOpen) search.refresh(searchable())
+        focusChanged(false)
+    }
+
+    /** Canlı TV, HDMI ve AV kısayolları. Boş liste satırı gizler. */
+    fun setInputs(list: List<InputEntry>) {
+        val key = inputs.getOrNull(inputsIndex)?.input?.key
+        inputs = list.map { e -> inputs.firstOrNull { it.input?.key == e.key } ?: Cell(null, input = e) }
+        inputsIndex = inputs.indexOfFirst { it.input?.key == key }.takeIf { it >= 0 } ?: inputsIndex.coerceIn(0, max(0, inputs.size - 1))
+        if (section == Section.INPUTS && inputs.isEmpty()) section = Section.DOCK
+        measureLabels()
         focusChanged(false)
     }
 
@@ -426,6 +447,7 @@ open class HomeView(
         Section.SHELF -> shelf.getOrNull(shelfIndex)
         Section.DOCK -> dock.getOrNull(dockIndex)
         Section.WATCH -> watch.getOrNull(watchIndex)
+        Section.INPUTS -> inputs.getOrNull(inputsIndex)
         Section.GRID -> grid.getOrNull(gridIndex)
     }
 
@@ -434,29 +456,37 @@ open class HomeView(
 
     private fun focusChanged(animateHero: Boolean) {
         val cur = current()
-        aim(top, cur); aim(shelf, cur); aim(dock, cur); aim(watch, cur); aim(grid, cur)
+        aim(top, cur); aim(shelf, cur); aim(dock, cur); aim(watch, cur); aim(inputs, cur); aim(grid, cur)
         val on = dock.getOrNull(dockIndex)?.app
         textT.target = if (hasShelf(on)) 0f else 1f
         shelfT.target = if (hasShelf(on) && shelfApp?.pkg == on?.pkg) 1f else 0f
 
-        camera.target = if (section == Section.WATCH) pin() else if (section == Section.GRID) {
-            val row = gridIndex / COLS
-            val rows = (grid.size + COLS - 1) / COLS
-            val bottom = gridTop() + rows * PITCH + 24f
-            // Üstte her zaman bir önceki satır görünür; nerede olduğun belli olur.
-            val above = if (row == 0 && watch.isNotEmpty()) 112f else PITCH + 44f
-            (gridTop() + row * PITCH - above).coerceIn(pin(), max(pin(), bottom - 540f))
-        } else 0f
+        camera.target = when (section) {
+            Section.WATCH -> pin()
+            // Girişler satırı, Senin için satırının yaptığı gibi ekranın ortasına oturur.
+            Section.INPUTS -> inputsTop() + INPUT_H / 2f - 338f
+            Section.GRID -> {
+                val row = gridIndex / COLS
+                val rows = (grid.size + COLS - 1) / COLS
+                val bottom = gridTop() + rows * PITCH + 24f
+                // Üstte her zaman bir önceki satır görünür; nerede olduğun belli olur.
+                val above = if (row == 0 && (watch.isNotEmpty() || inputs.isNotEmpty())) 112f else PITCH + 44f
+                (gridTop() + row * PITCH - above).coerceIn(pin(), max(pin(), bottom - 540f))
+            }
+            else -> 0f
+        }
 
         // Kutu genişlediği için kaydırma, odak animasyonu bitmiş gibi hesaplanır.
         dockScroll.target = scrollFor(dockScroll.target, dockIndex * (TILE + GAP), FOCUS_W, dock.size * (TILE + GAP) + FOCUS_W - TILE)
         shelfScroll.target = scrollFor(shelfScroll.target, shelfIndex * (SHELF_W + CARD_GAP), SHELF_W, shelf.size * (SHELF_W + CARD_GAP) - CARD_GAP)
         watchScroll.target = scrollFor(watchScroll.target, watchIndex * (FOCUS_W + CARD_GAP), FOCUS_W, watch.size * (FOCUS_W + CARD_GAP) - CARD_GAP)
+        inputsScroll.target = scrollFor(inputsScroll.target, inputsIndex * (INPUT_W + GAP), INPUT_W, inputs.size * (INPUT_W + GAP) - GAP)
         drift.target = when (section) {
             Section.TOP -> 1f
             Section.SHELF -> (shelfIndex * (SHELF_W + CARD_GAP) - shelfScroll.target) / 800f
             Section.DOCK -> (dockIndex * (TILE + GAP) - dockScroll.target) / 800f
             Section.WATCH -> (watchIndex * (FOCUS_W + CARD_GAP) - watchScroll.target) / 800f
+            Section.INPUTS -> (inputsIndex * (INPUT_W + GAP) - inputsScroll.target) / 800f
             Section.GRID -> (gridIndex % COLS) / (COLS - 1f)
         }.coerceIn(0f, 1f)
         val title: String
@@ -472,6 +502,7 @@ open class HomeView(
                 }
             }
             cur?.watch != null -> { title = cur.watch.title; sub = cur.watch.sub }
+            cur?.input != null -> { title = cur.input.label; sub = context.getString(R.string.input_sub) }
             cur?.id == ADD -> { title = context.getString(R.string.add_app); sub = context.getString(R.string.add_app_sub) }
             // Üst çubuktayken kahraman alanı son uygulamayı göstermeye devam eder.
             else -> { title = heroTitle; sub = heroSub }
@@ -618,7 +649,8 @@ open class HomeView(
     private fun longPress() {
         if (panel.isOpen || moving) return
         if (search.isOpen) { search.hold(); searchChanged(false) }
-        focusedApp()?.let { host.menu(it) }
+        val input = if (!search.isOpen) current()?.input else null
+        if (input != null) host.inputMenu(input) else focusedApp()?.let { host.menu(it) }
         invalidate()
     }
 
@@ -642,6 +674,7 @@ open class HomeView(
         playSoundEffect(SoundEffectConstants.CLICK)
         when {
             cur.art != null -> launch(cur)
+            cur.input != null -> host.open(cur.input)
             cur.id == ADD -> host.addToDock()
             else -> host.top(cur.id)
         }
@@ -673,6 +706,7 @@ open class HomeView(
             section == Section.TOP -> topIndex = (topIndex + dx).coerceIn(0, top.size - 1)
             section == Section.DOCK -> dockIndex = (dockIndex + dx).coerceIn(0, max(0, dock.size - 1))
             section == Section.WATCH -> watchIndex = (watchIndex + dx).coerceIn(0, watch.size - 1)
+            section == Section.INPUTS -> inputsIndex = (inputsIndex + dx).coerceIn(0, inputs.size - 1)
             dx < 0 && gridIndex % COLS > 0 -> gridIndex--
             dx > 0 && gridIndex % COLS < COLS - 1 && gridIndex + 1 < grid.size -> gridIndex++
             dy < 0 && gridIndex >= COLS -> gridIndex -= COLS
@@ -768,6 +802,7 @@ open class HomeView(
                     Section.SHELF -> shelfIndex = i
                     Section.DOCK -> dockIndex = i
                     Section.WATCH -> watchIndex = i
+                    Section.INPUTS -> inputsIndex = i
                     Section.GRID -> gridIndex = i
                 }
                 focusChanged(true)
@@ -783,6 +818,7 @@ open class HomeView(
         Section.SHELF -> if (hasShelf(dock.getOrNull(dockIndex)?.app)) shelf else emptyList()
         Section.DOCK -> dock
         Section.WATCH -> watch
+        Section.INPUTS -> inputs
         Section.GRID -> grid
     }
 
@@ -800,8 +836,11 @@ open class HomeView(
     override fun isOpaque() = true
     override fun hasOverlappingRendering() = false
 
-    /** Ana ekran sırası ve girişlerin altındaki ilk satırın üst kenarı. */
-    private fun gridTop() = if (watch.isEmpty()) ROW_TOP else ROW_TOP + FOCUS_H + 60f
+    /** Senin için satırının (ya da o yoksa ilk içerik satırının) üst kenarı. */
+    private fun inputsTop() = if (watch.isEmpty()) ROW_TOP else ROW_TOP + FOCUS_H + 60f
+
+    /** Tüm uygulamalar ızgarasının üst kenarı; üstündeki Senin için ve Girişler satırlarının altında. */
+    private fun gridTop() = inputsTop() + if (inputs.isEmpty()) 0f else INPUT_H + 60f
 
     /** Etiket genişlikleri yalnızca veri değişince ölçülür. */
     private fun measureLabels() {
@@ -810,6 +849,13 @@ open class HomeView(
         boldPaint.textSize = 14 * u
         for (c in grid) nameCard(c)
         for (c in shelf) nameBig(c)
+        for (c in inputs) nameInput(c)
+    }
+
+    /** Giriş kutusunun içindeki adı, kutu genişliğine sığdırır. */
+    private fun nameInput(c: Cell) {
+        boldPaint.textSize = 15 * u
+        c.text = TextUtils.ellipsize(c.input!!.label, boldPaint, (INPUT_W - 16f) * u, TextUtils.TruncateAt.END).toString()
     }
 
     /** Büyük kartın üstündeki iki satır. */
@@ -850,14 +896,15 @@ open class HomeView(
         if (!motion || lite) { intro.snap(intro.target); drift.snap(drift.target) }
         if (!motion) {
             shelfScroll.snap(shelfScroll.target); shelfT.snap(shelfT.target); textT.snap(textT.target)
-            snap(top); snap(shelf); snap(dock); snap(watch); snap(grid)
-            watchScroll.snap(watchScroll.target); splash.snap(splash.target); ambient.snap(ambient.target); ambientClock.snap(1f)
+            snap(top); snap(shelf); snap(dock); snap(watch); snap(inputs); snap(grid)
+            watchScroll.snap(watchScroll.target); inputsScroll.snap(inputsScroll.target); splash.snap(splash.target); ambient.snap(ambient.target); ambientClock.snap(1f)
             camera.snap(camera.target); dockScroll.snap(dockScroll.target);
             hero.snap(1f); press.snap(0f); toast.snap(toast.target)
         }
         var on = camera.step(dt)
         on = dockScroll.step(dt) or on
         on = watchScroll.step(dt) or on
+        on = inputsScroll.step(dt) or on
         on = shelfScroll.step(dt) or on
         on = shelfT.step(dt) or on
         on = textT.step(dt) or on
@@ -873,6 +920,7 @@ open class HomeView(
         on = step(shelf, dt) or on
         on = step(dock, dt) or on
         on = step(watch, dt) or on
+        on = step(inputs, dt) or on
         on = step(grid, dt) or on
         on = backdrop.step(dt, motion) or on
         on = panel.step(dt, motion) or on
@@ -977,6 +1025,7 @@ open class HomeView(
             val under = 1f - ((cam - 160f) / 110f).coerceIn(0f, 1f)
             if (under > 0f) { drawShelf(c, under); drawDock(c, under) }
         }
+        drawInputs(c)
         drawGrid(c, cam)
         c.restore()
     }
@@ -1302,6 +1351,57 @@ open class HomeView(
         c.restore()
     }
 
+    /** Senin için satırının altındaki Girişler satırı: Canlı TV, HDMI ve AV kutuları. */
+    private fun drawInputs(c: Canvas) {
+        if (inputs.isEmpty()) return
+        val top = inputsTop()
+        // Satır ekranın dışındaysa hiç çizme; eski kutu sınırları dokunmayı yanıltmasın.
+        if (top - camera.value > 540f || top + INPUT_H - camera.value < 0f) {
+            for (cell in inputs) cell.box.setEmpty()
+            return
+        }
+        // Başlık, üst kenara dayanınca söner.
+        val fade = ((top - 20f - camera.value) / 30f).coerceIn(0f, 1f)
+        if (fade > 0.01f) {
+            titlePaint.textSize = 18 * u
+            titlePaint.color = palette.text
+            titlePaint.alpha = (fade * 255).toInt()
+            c.drawText(inputsLabel, MX * u, (top - 14f) * u, titlePaint)
+        }
+        var focused = -1
+        for (i in inputs.indices) {
+            val x = MX + i * (INPUT_W + GAP) - inputsScroll.value
+            if (x > 960f || x + INPUT_W < 0f) { inputs[i].box.setEmpty(); continue }
+            if (i == inputsIndex && section == Section.INPUTS) focused = i else inputTile(c, inputs[i], x, top)
+        }
+        if (focused >= 0) inputTile(c, inputs[focused], MX + focused * (INPUT_W + GAP) - inputsScroll.value, top)
+    }
+
+    private fun inputTile(c: Canvas, cell: Cell, x: Float, top: Float) {
+        val f = cell.f.value.coerceIn(0f, 1.05f)
+        val s = 1f + 0.05f * f - 0.04f * press.value * f
+        val w = INPUT_W * s
+        val h = INPUT_H * s
+        val left = x + (INPUT_W - w) / 2
+        val topY = top + (INPUT_H - h) / 2
+        cell.box.set(left * u, (topY - camera.value) * u, (left + w) * u, (topY + h - camera.value) * u)
+        val r = 18f
+        if (f > 0.02f) drawGlow(c, left, topY, w, h, palette.focus, f)
+        c.save()
+        c.translate(left * u, topY * u)
+        fill.color = palette.text
+        fill.alpha = (22 + 34 * f).toInt()
+        c.drawRoundRect(0f, 0f, w * u, h * u, r * u, r * u, fill)
+        drawEdge(c, 0f, 0f, w * u, h * u, r * u, 1f)
+        icons.draw(c, cell.input!!.icon, w / 2 * u, h * 0.40f * u, 34 * u, palette.text, 255)
+        boldPaint.textSize = 15 * u
+        boldPaint.color = palette.text
+        boldPaint.alpha = 255
+        c.drawText(cell.text, (w * u - boldPaint.measureText(cell.text)) / 2, (h - 20f) * u, boldPaint)
+        if (f > 0.02f) drawRing(c, w, h, r, f)
+        c.restore()
+    }
+
     /** İçeriğin ne kadarı izlendi; kartın alt kenarında. */
     private fun drawProgress(c: Canvas, part: Float, inset: Float, w: Float, h: Float, fade: Float) {
         val y = (h - 11f) * u
@@ -1452,6 +1552,8 @@ open class HomeView(
         private const val FOCUS_W = 185f
         private const val FOCUS_H = 104f
         private const val GAP = 14f
+        private const val INPUT_W = 150f
+        private const val INPUT_H = 96f
         private const val COLS = 5
         const val CARD_W = 160f
         const val CARD_H = 90f

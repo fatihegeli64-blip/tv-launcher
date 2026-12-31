@@ -36,6 +36,16 @@ Bellek değeri Android TV emülatöründe ölçüldü. Ayrıntılar [performans]
 
 İçerikleri uygulamalar kendileri paylaşır (Android TV'nin ortak içerik listesi). Hiç paylaşmayan bir uygulamada kartların yerinde uygulamanın adı görünür.
 
+### Girişler satırı
+
+"Senin için" satırının altında, TV'nin girişlerine kısayollar çıkar: **Canlı TV**, **HDMI 1-2-3**, **AV**. Seçince TV o girişe geçer; canlı TV kısayolu TV'nin kendi yayın uygulamasını açar.
+
+- Satırda yalnızca TV'nin Android'e bildirdiği girişler görünür. Üretici bir girişi bildirmiyorsa o kutu hiç çıkmaz.
+- Çalışmayan ya da kullanmadığın bir girişi **basılı tutup Gizle** diyerek satırdan kaldırabilirsin; Ayarlar > Gizli girişler'den geri gelir.
+- Tüm satırı **Ayarlar > Girişler satırı**'ndan kapatabilirsin.
+
+Bazı TV yazılımları girişi dışarıdan açtırmaz; o TV'lerde kısayol basınca bir şey olmayabilir. Giriş seçimi her zaman TV'nin kendi kumandasından da yapılabilir.
+
 ### Arka planlar
 
 ![Fotoğraflı ana ekran](docs/fotograf.webp)
@@ -98,7 +108,7 @@ Ana ekran sürekli çökerse TV kullanılamaz hale gelir. Eftv bunu önlemek iç
 
 ### Eftv'nin karışmadıkları
 
-HDMI, canlı TV, uydu, kanallar, görüntü ve ses ayarları TV'nin kendi yazılımında kalır. Eftv yalnızca uygulamaları gösterir, sıralar ve açar.
+Kanallar, uydu arama, görüntü ve ses ayarları TV'nin kendi yazılımında kalır. Eftv girişlere yalnızca kısayol verir (bkz. [Girişler satırı](#girişler-satırı)); girişe geçme işini TV'nin kendisi yapar. Eftv uygulamaları gösterir, sıralar ve açar.
 
 ## Kumanda
 
@@ -130,6 +140,8 @@ Sağ üstteki **Ayarlar** düğmesinden:
 | Uygulama açarken temizle | Her uygulama açılışında aynısını kendiliğinden yapar. Varsayılan: kapalı |
 | Animasyonlar | Kapatınca geçişler anında olur |
 | Senin için satırı | Üstteki içerik kartlarını ve "Senin için" satırını açar ya da kapatır |
+| Girişler satırı | Canlı TV, HDMI ve AV kısayollarını gösterir ya da gizler |
+| Gizli girişler | Basılı tutup gizlediğin girişleri geri getirir (yalnızca gizli giriş varsa görünür) |
 | Bekleme ekranı | 3 dakika sonra gelen büyük saat |
 | Gizli uygulamalar | Gizlediklerini geri getirir |
 | TV'nin kendi arayüzünü aç | Üreticinin ana ekranına bir kez gider |

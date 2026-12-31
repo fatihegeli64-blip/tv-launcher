@@ -42,6 +42,9 @@ class HomeActivity : Activity(), HomeView.Host {
     /** Kurulu olanların tümü; gizliler dahil. */
     private var apps = emptyList<AppEntry>()
 
+    /** TV'nin bildirdiği bütün girişler; kullanıcının gizledikleri dahil. */
+    private var allInputs = emptyList<InputEntry>()
+
     private val ticker = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = updateClock()
     }
@@ -117,6 +120,7 @@ class HomeActivity : Activity(), HomeView.Host {
         network.start()
         if (prefs.forYou && !safe) forYou.start()
         loadForYou()
+        loadInputs()
     }
 
     override fun onStop() {
@@ -241,6 +245,19 @@ class HomeActivity : Activity(), HomeView.Host {
         view.setShelves(c.shelves)
     }
 
+    private fun loadInputs() {
+        Work.io.execute {
+            val all = Inputs.load(applicationContext)
+            Work.main.post { allInputs = all; applyInputs() }
+        }
+    }
+
+    /** Ayarlardaki gizleme ve satır tercihi uygulanmış haliyle girişleri ekrana verir. */
+    private fun applyInputs() {
+        val hidden = prefs.hiddenInputs
+        view.setInputs(if (prefs.inputRow) allInputs.filter { it.key !in hidden } else emptyList())
+    }
+
     /** TV açılırken Wi-Fi çoğunlukla Eftv'den sonra bağlanır; o arada inemeyen afişleri yeniden ister. */
     private fun retryPosters() {
         Work.net.execute {
@@ -299,6 +316,12 @@ class HomeActivity : Activity(), HomeView.Host {
             view.launchFailed()
             view.flash(getString(R.string.msg_cannot_open, w.title))
         }
+    }
+
+    override fun open(i: InputEntry) {
+        // Açma yolları en olasıdan başlayarak sırayla denenir; TV yazılımı birini kabul etmezse sonraki denenir.
+        for (intent in i.launch) if (launch(Intent(intent))) return
+        view.flash(getString(R.string.msg_cannot_open, i.label))
     }
 
     /** Eftv'nin açılış ekranının üstüne yumuşak geçişle açar. */
@@ -374,6 +397,20 @@ class HomeActivity : Activity(), HomeView.Host {
         })
     }
 
+    override fun inputMenu(i: InputEntry) {
+        view.panel.push(PanelPage(i.label, null) {
+            listOf(
+                PanelRow(R.drawable.ic_open, getString(R.string.menu_open)) { view.panel.close(); open(i) },
+                PanelRow(R.drawable.ic_hide, getString(R.string.input_hide), getString(R.string.input_hide_sub)) {
+                    prefs.hiddenInputs = prefs.hiddenInputs + i.key
+                    view.panel.close()
+                    applyInputs()
+                },
+            )
+        })
+        view.invalidate()
+    }
+
     private fun pin(a: AppEntry) {
         prefs.dock = prefs.dock.orEmpty() + a.pkg
         publish()
@@ -436,6 +473,14 @@ class HomeActivity : Activity(), HomeView.Host {
                     R.drawable.ic_open, getString(R.string.set_foryou),
                     getString(if (forYouOn() && content.all.isEmpty()) R.string.set_foryou_empty else R.string.set_foryou_sub), if (forYouOn()) on else off,
                 ) { toggleForYou() })
+                add(PanelRow(R.drawable.ic_tv, getString(R.string.set_inputs), getString(R.string.set_inputs_sub), if (prefs.inputRow) on else off) {
+                    prefs.inputRow = !prefs.inputRow
+                    applyInputs()
+                    view.panel.refresh()
+                })
+                if (prefs.hiddenInputs.isNotEmpty()) {
+                    add(PanelRow(R.drawable.ic_hide, getString(R.string.set_inputs_hidden), value = prefs.hiddenInputs.size.toString()) { openHiddenInputs() })
+                }
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_ambient), getString(R.string.set_ambient_sub), if (prefs.ambient) on else off) {
                     prefs.ambient = !prefs.ambient
                     view.ambientEnabled = prefs.ambient
@@ -542,6 +587,24 @@ class HomeActivity : Activity(), HomeView.Host {
                     prefs.hidden = prefs.hidden - a.pkg
                     publish()
                     if (apps.any { it.pkg in prefs.hidden }) view.panel.refresh() else view.panel.pop()
+                }
+            }
+        })
+    }
+
+    private fun openHiddenInputs() {
+        // Giriş artık bildirilmiyorsa (cihaz değişmiş olabilir) kaydı sessizce temizle.
+        if (allInputs.none { it.key in prefs.hiddenInputs }) {
+            prefs.hiddenInputs = emptySet()
+            view.panel.refresh()
+            return
+        }
+        view.panel.push(PanelPage(getString(R.string.set_inputs_hidden), getString(R.string.set_hidden_sub)) {
+            allInputs.filter { it.key in prefs.hiddenInputs }.map { i ->
+                PanelRow(i.icon, i.label) {
+                    prefs.hiddenInputs = prefs.hiddenInputs - i.key
+                    applyInputs()
+                    if (allInputs.any { it.key in prefs.hiddenInputs }) view.panel.refresh() else view.panel.pop()
                 }
             }
         })

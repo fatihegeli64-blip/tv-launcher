@@ -35,6 +35,8 @@ class PanelRow(
     val title: String,
     val sub: String? = null,
     val value: String? = null,
+    /** Açık/kapalı ayar: sağda bir anahtar çizilir. null ise anahtar yok. */
+    val toggle: Boolean? = null,
     val swatch: Palette? = null,
     val picture: Picture? = null,
     val app: AppEntry? = null,
@@ -260,6 +262,19 @@ class Panel(private val icons: Icons, private val art: ArtStore, private val tit
         }
 
         var end = right
+        r.toggle?.let { on ->
+            // Anahtar: dolu iz = açık (accent), topuz sağda; kapalıyken soluk iz, topuz solda.
+            val tw = 34f * u
+            val th = 18f * u
+            val tx = end - tw
+            fill.color = if (on) pal.accent else ink
+            fill.alpha = if (on) alpha else (alpha * 0.28f).toInt()
+            c.drawRoundRect(tx, cy - th / 2, tx + tw, cy + th / 2, th / 2, th / 2, fill)
+            fill.color = ink
+            fill.alpha = alpha
+            c.drawCircle(if (on) tx + tw - 9 * u else tx + 9 * u, cy, 7 * u, fill)
+            end -= tw + 12 * u
+        }
         r.value?.let {
             body.textSize = 13 * u
             body.color = if (focused) ink else pal.accent

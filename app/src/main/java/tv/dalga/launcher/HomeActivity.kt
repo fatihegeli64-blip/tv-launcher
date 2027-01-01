@@ -460,20 +460,20 @@ class HomeActivity : Activity(), HomeView.Host {
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv), getString(R.string.set_tv_sub)) { settings(Settings.ACTION_SETTINGS) })
                 add(PanelRow(R.drawable.ic_wifi, getString(R.string.set_network)) { openNetwork() })
                 add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean), getString(R.string.set_clean_sub, mem.freeMb, mem.totalMb)) { clean() })
-                add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean_launch), getString(R.string.set_clean_launch_sub), if (prefs.cleanOnLaunch) on else off) {
+                add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean_launch), getString(R.string.set_clean_launch_sub), toggle = prefs.cleanOnLaunch) {
                     prefs.cleanOnLaunch = !prefs.cleanOnLaunch
                     view.panel.refresh()
                 })
-                add(PanelRow(R.drawable.ic_motion, getString(R.string.set_motion), getString(R.string.set_motion_sub), if (prefs.motion) on else off) {
+                add(PanelRow(R.drawable.ic_motion, getString(R.string.set_motion), getString(R.string.set_motion_sub), toggle = prefs.motion) {
                     prefs.motion = !prefs.motion
                     view.motion = prefs.motion
                     view.panel.refresh()
                 })
                 add(PanelRow(
                     R.drawable.ic_open, getString(R.string.set_foryou),
-                    getString(if (forYouOn() && content.all.isEmpty()) R.string.set_foryou_empty else R.string.set_foryou_sub), if (forYouOn()) on else off,
+                    getString(if (forYouOn() && content.all.isEmpty()) R.string.set_foryou_empty else R.string.set_foryou_sub), toggle = forYouOn(),
                 ) { toggleForYou() })
-                add(PanelRow(R.drawable.ic_tv, getString(R.string.set_inputs), getString(R.string.set_inputs_sub), if (prefs.inputRow) on else off) {
+                add(PanelRow(R.drawable.ic_tv, getString(R.string.set_inputs), getString(R.string.set_inputs_sub), toggle = prefs.inputRow) {
                     prefs.inputRow = !prefs.inputRow
                     applyInputs()
                     view.panel.refresh()
@@ -481,7 +481,7 @@ class HomeActivity : Activity(), HomeView.Host {
                 if (prefs.hiddenInputs.isNotEmpty()) {
                     add(PanelRow(R.drawable.ic_hide, getString(R.string.set_inputs_hidden), value = prefs.hiddenInputs.size.toString()) { openHiddenInputs() })
                 }
-                add(PanelRow(R.drawable.ic_tv, getString(R.string.set_ambient), getString(R.string.set_ambient_sub), if (prefs.ambient) on else off) {
+                add(PanelRow(R.drawable.ic_tv, getString(R.string.set_ambient), getString(R.string.set_ambient_sub), toggle = prefs.ambient) {
                     prefs.ambient = !prefs.ambient
                     view.ambientEnabled = prefs.ambient
                     view.panel.refresh()

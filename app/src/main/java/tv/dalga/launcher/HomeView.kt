@@ -171,6 +171,9 @@ open class HomeView(
     private var heroSub = ""
     private var toastText = ""
     private var clock = ""
+    private var clockPrev = ""
+    // Dakika değişince değişen rakam yukarı yuvarlanır; 0 başlar, 1'e gider.
+    private val clockRoll = Spring(1f, 9f)
     private var date = ""
     private val allApps = context.getString(R.string.all_apps)
     private val forYou = context.getString(R.string.for_you)
@@ -284,7 +287,17 @@ open class HomeView(
 
     fun setClock(time: String, day: String) {
         if (time == clock && day == date) return
-        clock = time
+        if (time != clock) {
+            if (motion && clock.isNotEmpty() && clock.length == time.length) {
+                clockPrev = clock
+                clockRoll.snap(0f)
+                clockRoll.target = 1f
+            } else {
+                clockPrev = time
+                clockRoll.snap(1f)
+            }
+            clock = time
+        }
         date = day
         if (isAmbient) nextAmbient()
         invalidate()
@@ -915,6 +928,7 @@ open class HomeView(
         on = ambientClock.step(dt) or on
         on = hero.step(dt) or on
         on = press.step(dt) or on
+        on = clockRoll.step(dt) or on
         on = toast.step(dt) or on
         on = step(top, dt) or on
         on = step(shelf, dt) or on
@@ -1148,11 +1162,39 @@ open class HomeView(
         c.drawRoundRect(l + o, t + o, r - o, b - o, radius - o, radius - o, ring)
     }
 
-    private fun drawTop(c: Canvas, fade: Float) {
-        titlePaint.textSize = 30 * u
+    /** Saat. Dakika değişince değişen rakam(lar) yukarı yuvarlanır; gerisi sabit kalır. */
+    private fun drawClock(c: Canvas, x: Float, baseline: Float, size: Float, alpha: Int) {
+        titlePaint.textSize = size
         titlePaint.color = palette.text
-        titlePaint.alpha = (fade * 255).toInt()
-        c.drawText(clock, MX * u, (TOP_CY + 10.5f) * u, titlePaint)
+        val roll = clockRoll.value.coerceIn(0f, 1f)
+        if (roll >= 1f || clockPrev.length != clock.length) {
+            titlePaint.alpha = alpha
+            c.drawText(clock, x, baseline, titlePaint)
+            return
+        }
+        var cx = x
+        for (i in clock.indices) {
+            val ch = clock[i].toString()
+            val w = titlePaint.measureText(ch)
+            if (clockPrev[i] == clock[i]) {
+                titlePaint.alpha = alpha
+                c.drawText(ch, cx, baseline, titlePaint)
+            } else {
+                c.save()
+                c.clipRect(cx, baseline - size * 0.95f, cx + w, baseline + size * 0.28f)
+                titlePaint.alpha = (alpha * (1f - roll)).toInt()
+                c.drawText(clockPrev[i].toString(), cx, baseline - size * roll, titlePaint)
+                titlePaint.alpha = (alpha * roll).toInt()
+                c.drawText(ch, cx, baseline + size * (1f - roll), titlePaint)
+                c.restore()
+            }
+            cx += w
+        }
+    }
+
+    private fun drawTop(c: Canvas, fade: Float) {
+        drawClock(c, MX * u, (TOP_CY + 10.5f) * u, 30 * u, (fade * 255).toInt())
+        titlePaint.textSize = 30 * u
         val x = MX * u + titlePaint.measureText(clock) + 14 * u
         bodyPaint.textSize = 14 * u
         bodyPaint.color = palette.muted
@@ -1169,7 +1211,7 @@ open class HomeView(
             val left = right - w
             cell.box.set(left * u, (TOP_CY - PILL / 2) * u, right * u, (TOP_CY + PILL / 2) * u)
             fill.color = if (f > 0.5f) palette.focus else palette.text
-            fill.alpha = ((if (f > 0.5f) f else 0.10f + f * 0.6f) * 255 * fade).toInt()
+            fill.alpha = ((if (f > 0.5f) f else 0.14f + f * 0.6f) * 255 * fade).toInt()
             c.drawRoundRect(cell.box, PILL / 2 * u, PILL / 2 * u, fill)
             if (f < 0.5f) drawEdge(c, cell.box.left, cell.box.top, cell.box.right, cell.box.bottom, PILL / 2 * u, fade)
             val ink = if (f > 0.5f) palette.onFocus else palette.text

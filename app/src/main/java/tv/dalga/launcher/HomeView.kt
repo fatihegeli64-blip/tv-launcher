@@ -1228,7 +1228,7 @@ open class HomeView(
         val w = SHELF_W * s
         val h = SHELF_H * s
         val left = x + (SHELF_W - w) / 2
-        val topY = SHELF_Y + (SHELF_H - h) / 2
+        val topY = SHELF_Y + (SHELF_H - h) / 2 - LIFT * f.coerceAtMost(1f)
         cell.box.set(left * u, topY * u, (left + w) * u, (topY + h) * u)
         if (f > 0.02f) drawGlow(c, left, topY, w, h, e.color, f * fade)
         c.save()
@@ -1286,7 +1286,7 @@ open class HomeView(
         val cw = w * s
         val ch = h * s
         val left = x + (w - cw) / 2
-        val topY = DOCK_CY - ch / 2
+        val topY = DOCK_CY - ch / 2 - LIFT * f.coerceAtMost(1f)
         cell.box.set(left * u, topY * u, (left + cw) * u, (topY + ch) * u)
         val a = cell.app
         val r = 16f + 2f * f
@@ -1339,7 +1339,7 @@ open class HomeView(
         val w = FOCUS_W * s
         val h = FOCUS_H * s
         val left = x + (FOCUS_W - w) / 2
-        val topY = top + (FOCUS_H - h) / 2
+        val topY = top + (FOCUS_H - h) / 2 - LIFT * f.coerceAtMost(1f)
         cell.box.set(left * u, (topY - camera.value) * u, (left + w) * u, (topY + h - camera.value) * u)
         if (f > 0.02f) drawGlow(c, left, topY, w, h, e.color, f * fade)
         c.save()
@@ -1383,7 +1383,7 @@ open class HomeView(
         val w = INPUT_W * s
         val h = INPUT_H * s
         val left = x + (INPUT_W - w) / 2
-        val topY = top + (INPUT_H - h) / 2
+        val topY = top + (INPUT_H - h) / 2 - LIFT * f.coerceAtMost(1f)
         cell.box.set(left * u, (topY - camera.value) * u, (left + w) * u, (topY + h - camera.value) * u)
         val r = 18f
         if (f > 0.02f) drawGlow(c, left, topY, w, h, palette.focus, f)
@@ -1450,7 +1450,7 @@ open class HomeView(
         val w = CARD_W * s
         val h = CARD_H * s
         val left = cx - w / 2
-        val topY = cy - h / 2
+        val topY = cy - h / 2 - LIFT * f.coerceAtMost(1f)
         cell.box.set(left * u, (topY - cam) * u, (left + w) * u, (topY + h - cam) * u)
         if (f > 0.02f) drawGlow(c, left, topY, w, h, a.color, f * alpha)
         c.save()
@@ -1551,6 +1551,8 @@ open class HomeView(
         private const val TILE = 84f
         private const val FOCUS_W = 185f
         private const val FOCUS_H = 104f
+        // Odaktaki kutu büyürken hafifçe yukarı kalkar: "sana doğru yükselme" hissi.
+        private const val LIFT = 8f
         private const val GAP = 14f
         private const val INPUT_W = 150f
         private const val INPUT_H = 96f

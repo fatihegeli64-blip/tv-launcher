@@ -115,6 +115,7 @@
     <string name="set_key">HOME button opens Eftv</string>
     <string name="set_key_sub">Hold it for the TV\'s own screen</string>
     <string name="set_key_wait">No permission</string>
+    <string name="set_key_wait_sub">Waiting for accessibility access</string>
     <string name="set_boot">Open Eftv when the TV starts</string>
     <string name="set_boot_sub">On a full restart; it won\'t cover live TV</string>
     <string name="msg_home_blocked">This TV doesn\'t allow another home app. Use HOME button opens Eftv instead</string>

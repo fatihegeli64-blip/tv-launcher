@@ -1402,8 +1402,11 @@ open class HomeView(
             for (cell in inputs) cell.box.setEmpty()
             return
         }
-        // Başlık, üst kenara dayanınca söner.
-        val fade = ((top - 20f - camera.value) / 30f).coerceIn(0f, 1f)
+        // Başlık; üst kenara dayanınca ve satır odağa gelince söner. Odaktayken adı zaten
+        // hero'da yazıyor ve kalkan/halkalı kutu başlığın üstüne binmesin diye gizlenir.
+        val pinHere = top + INPUT_H / 2f - 338f
+        val fade = ((top - 20f - camera.value) / 30f).coerceIn(0f, 1f) *
+            ((pinHere - camera.value) / 120f).coerceIn(0f, 1f)
         if (fade > 0.01f) {
             titlePaint.textSize = 18 * u
             titlePaint.color = palette.text

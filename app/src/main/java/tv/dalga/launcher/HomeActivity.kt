@@ -431,15 +431,9 @@ class HomeActivity : Activity(), HomeView.Host {
                 add(PanelRow(R.drawable.ic_theme, getString(R.string.set_theme), value = getString(prefs.palette.nameRes)) { openThemes() })
                 add(PanelRow(R.drawable.ic_photo, getString(R.string.set_wallpaper), value = getString(prefs.wallpaper.nameRes)) { openWallpapers() })
                 val home = Device.defaultHome(this@HomeActivity)
-                val name = if (home?.packageName == packageName) getString(R.string.app_name) else home?.loadLabel(packageManager)?.toString()
-                add(PanelRow(R.drawable.ic_home, getString(R.string.set_default),
-                    when {
-                        Device.tvBlocksHome(this@HomeActivity) ->
-                            getString(if (keyOn()) R.string.set_default_key else R.string.set_default_blocked)
-                        name == null -> getString(R.string.set_default_none)
-                        home?.packageName != packageName && Device.isHomeChosen(this@HomeActivity) -> getString(R.string.set_default_ignored, name)
-                        else -> getString(R.string.set_default_now, name)
-                    }) { if (Device.tvBlocksHome(this@HomeActivity)) view.flash(getString(R.string.msg_home_blocked)) else chooseHome() })
+                add(PanelRow(R.drawable.ic_home, getString(R.string.set_default)) {
+                    if (Device.tvBlocksHome(this@HomeActivity)) view.flash(getString(R.string.msg_home_blocked)) else chooseHome()
+                })
                 // Android seçimi uyguluyorsa ikisine de gerek yok.
                 if (home?.packageName != packageName) {
                     // HOME tuşu açıkken erişilebilirlik servisi daha bağlanmadıysa alt satırda uyarı çıkar.
@@ -456,9 +450,9 @@ class HomeActivity : Activity(), HomeView.Host {
                         keyChanged(prefs.openAtBoot)
                     })
                 }
-                add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv), getString(R.string.set_tv_sub)) { settings(Settings.ACTION_SETTINGS) })
+                add(PanelRow(R.drawable.ic_tv, getString(R.string.set_tv)) { settings(Settings.ACTION_SETTINGS) })
                 add(PanelRow(R.drawable.ic_wifi, getString(R.string.set_network)) { openNetwork() })
-                add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean), getString(R.string.set_clean_sub, mem.freeMb, mem.totalMb)) { clean() })
+                add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean), value = "${mem.freeMb} MB") { clean() })
                 add(PanelRow(R.drawable.ic_clean, getString(R.string.set_clean_launch), toggle = prefs.cleanOnLaunch) {
                     prefs.cleanOnLaunch = !prefs.cleanOnLaunch
                     view.panel.refresh()
@@ -468,10 +462,7 @@ class HomeActivity : Activity(), HomeView.Host {
                     view.motion = prefs.motion
                     view.panel.refresh()
                 })
-                add(PanelRow(
-                    R.drawable.ic_open, getString(R.string.set_foryou),
-                    getString(if (forYouOn() && content.all.isEmpty()) R.string.set_foryou_empty else R.string.set_foryou_sub), toggle = forYouOn(),
-                ) { toggleForYou() })
+                add(PanelRow(R.drawable.ic_open, getString(R.string.set_foryou), toggle = forYouOn()) { toggleForYou() })
                 add(PanelRow(R.drawable.ic_tv, getString(R.string.set_inputs), toggle = prefs.inputRow) {
                     prefs.inputRow = !prefs.inputRow
                     applyInputs()
